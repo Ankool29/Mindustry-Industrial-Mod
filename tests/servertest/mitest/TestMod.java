@@ -117,5 +117,36 @@ public class TestMod extends Mod{
         TechTree.all.remove(fresh);
         Blocks.kiln.techNode = TechTree.all.find(n -> n.content == Blocks.kiln);
         check(fresh.finishedRequirements[0].amount == 7, "industrial progress reloads after restart");
+
+        regions(ind);
+    }
+
+    // --- J1: sector specialisation ---
+    void regions(Planet ind){
+        ObjectIntMap<SectorRegions.Region> count = new ObjectIntMap<>();
+        for(Sector s : ind.sectors) count.increment(SectorRegions.of(s));
+        Log.info("regions @ sectors: @", ind.sectors.size, count);
+        for(SectorRegions.Region r : SectorRegions.Region.values()) check(count.get(r) > 0, "region present: " + r.label);
+        check(count.get(SectorRegions.Region.rift) * 10 < ind.sectors.size, "rifts are rare (" + count.get(SectorRegions.Region.rift) + ")");
+        check(SectorRegions.of(ind.sectors.get(ind.startSector)) == SectorRegions.Region.plains, "start sector is plains");
+        check(ind.sectors.get(42).name().startsWith(SectorRegions.of(ind.sectors.get(42)).label), "sector name shows its region");
+        check(Planets.serpulo.generator.getClass() == mindustry.maps.planet.SerpuloPlanetGenerator.class
+            && !SectorRegions.isRegionName(Planets.serpulo.sectors.get(42).name()), "classic Serpulo generator and names untouched");
+
+        Seq<Item> pool = Seq.with(Items.copper, Items.lead, Items.coal, Items.titanium, Items.thorium, Items.scrap, Items.sand);
+        for(SectorRegions.Region r : SectorRegions.Region.values()){
+            Sector s = r == SectorRegions.Region.plains ? ind.sectors.get(ind.startSector) : ind.sectors.find(x -> SectorRegions.of(x) == r && x.id != ind.startSector);
+            loadSector(s);
+            ObjectSet<Block> ores = new ObjectSet<>();
+            for(Tile t : world.tiles) if(SectorRegions.allOres.contains(t.overlay())) ores.add(t.overlay());
+            Seq<Item> items = s.info.resources.select(c -> c instanceof Item i && pool.contains(i)).map(c -> (Item)c);
+            boolean allowed = ores.toSeq().allMatch(r.ores::contains);
+            boolean complete = r.ores.allMatch(ores::contains);
+            check(allowed && complete && ores.size <= 3, r.label + " " + s.id + ": ores " + ores.toSeq() + " items " + items);
+        }
+        Sector start = ind.sectors.get(ind.startSector);
+        loadSector(start);
+        check(start.info.resources.containsAll(Seq.with(Items.copper, Items.lead, Items.sand)), "start sector guarantees copper, lead, sand");
+        check(state.rules.defaultTeam.core() != null && state.rules.spawns.isEmpty(), "start sector still playable and peaceful");
     }
 }
