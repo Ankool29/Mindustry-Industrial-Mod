@@ -48,6 +48,10 @@ public final class IndustrialTechTree{
             content.techNodes.remove(byContent.get(content));
         }
 
+        //J2: launch pads researched with what the plains and coal basins produce
+        setResearch(Blocks.advancedLaunchPad, LaunchLogistics.padResearch);
+        setResearch(Blocks.landingPad, LaunchLogistics.landingResearch);
+
         planet.techTree = root;
         root.addPlanet(planet);
     }
@@ -74,6 +78,15 @@ public final class IndustrialTechTree{
         for(TechNode child : original.children){
             mirror(child, next);
         }
+    }
+
+    private static void setResearch(UnlockableContent content, ItemStack[] cost){
+        TechNode node = byContent.get(content);
+        if(node == null) return;
+        node.setupRequirements(ItemStack.copy(cost));
+        //the native costs added "research titanium/silicon" objectives: keep only the items of the new cost
+        node.objectives.removeAll(o -> o instanceof Research r && r.content instanceof Item);
+        for(ItemStack stack : cost) node.objectives.add(new Research(stack.item));
     }
 
     private static void register(TechNode node){

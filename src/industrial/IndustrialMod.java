@@ -17,7 +17,9 @@ public class IndustrialMod extends Mod{
 
     @Override
     public void init(){
+        LaunchLogistics.init();
         ResearchProfiles.init(planet);
+        TutorialHints.init(planet);
 
         Events.on(WorldLoadEvent.class, e -> {
             if(state.isCampaign() && state.getPlanet() == planet){

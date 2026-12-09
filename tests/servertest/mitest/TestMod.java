@@ -119,6 +119,33 @@ public class TestMod extends Mod{
         check(fresh.finishedRequirements[0].amount == 7, "industrial progress reloads after restart");
 
         regions(ind);
+        launchPads(ind);
+    }
+
+    // --- J2: launch pads ---
+    void launchPads(Planet ind){
+        var pad = (mindustry.world.blocks.campaign.LaunchPad)Blocks.advancedLaunchPad;
+        var landing = (mindustry.world.blocks.campaign.LandingPad)Blocks.landingPad;
+        loadSector(Planets.serpulo.sectors.get(15));
+        check(pad.consumesLiquid(Liquids.oil) && landing.consumesLiquid(Liquids.water) && pad.consPower.usage == 8f
+            && Structs.contains(pad.requirements, st -> st.item == Items.silicon), "classic launch pads native (oil, water, silicon)");
+        loadSector(ind.sectors.get(ind.startSector));
+        check(!pad.consumesLiquid(Liquids.oil) && !landing.consumesLiquid(Liquids.water) && landing.consumeLiquidAmount == 0f, "industrial pads need no oil or water");
+        check(pad.consPower.usage == LaunchLogistics.padPower && pad.hasConsumers, "industrial launch pad still needs some power");
+        Seq<Item> plainsAndCoal = Seq.with(Items.copper, Items.lead, Items.graphite);
+        check(Structs.contains(pad.requirements, st -> true) && !Structs.contains(pad.requirements, st -> !plainsAndCoal.contains(st.item))
+            && !Structs.contains(landing.requirements, st -> st.item != Items.copper && st.item != Items.lead), "pad buildable in a coal basin, landing pad in plains");
+        TechNode padNode = IndustrialTechTree.byContent.get(pad), landNode = IndustrialTechTree.byContent.get(landing);
+        check(padNode != null && landNode != null && landNode.parent == padNode && padNode.objectives.allMatch(o -> o instanceof Objectives.Research r && r.content instanceof Item i && plainsAndCoal.contains(i)), "launch pads in industrial tree, no sector objective " + (landNode == null ? null : landNode.parent.content) + " " + (padNode == null ? null : padNode.objectives));
+        check(!Structs.contains(padNode.requirements, st -> !plainsAndCoal.contains(st.item))
+            && Structs.contains(pad.techNode.requirements, st -> st.item == Items.copper), "pad research costs only copper, lead, graphite");
+        int depth = 0;
+        for(TechNode n = padNode; n.parent != null; n = n.parent) depth++;
+        check(depth <= 4, "launch pad early in tree (depth " + depth + ")");
+        check(!state.rules.isBanned(pad) && !state.rules.isBanned(landing) && pad.isVisible() && landing.isVisible(), "pads allowed and visible on industrial planet");
+        check(TutorialHints.hidden(), "tutorial hints hidden on industrial planet");
+        loadSector(Planets.serpulo.sectors.get(15));
+        check(pad.consumesLiquid(Liquids.oil) && Structs.contains(pad.requirements, st -> st.item == Items.titanium) && !TutorialHints.hidden(), "classic values and hints restored");
     }
 
     static Saves.SaveSlot fakeSlot(){
