@@ -158,6 +158,9 @@ public class TestMod extends Mod{
         ResearchProfiles.sync();
         var after = state.rules.defaultTeam.core();
         Log.info("colony after load: copper=@ cap=@ info=@", after == null ? -1 : after.items.get(Items.copper), after == null ? -1 : after.storageCapacity, colony.info.items);
+        Core.settings.put("mitest-dirty", 1);
+        Events.fire(new EventType.SectorLaunchEvent(colony));
+        check(!Core.settings.modified(), "settings flushed to disk right after a landing on the industrial planet");
         check(after != null && after.items.get(Items.copper) == 900 && after.items.get(Items.lead) == 600, "colony core keeps its stock after save and reload");
     }
 
