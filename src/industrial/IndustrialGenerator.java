@@ -13,6 +13,12 @@ public class IndustrialGenerator extends SerpuloPlanetGenerator{
         SectorRegions.name(sector);
     }
 
+    /** Any sector with a core can launch to its neighbours: no Foundation core needed (silicon is out of reach in plains). */
+    @Override
+    public boolean allowNumberedLaunch(Sector s){
+        return s.hasBase() && !s.isAttacked();
+    }
+
     @Override
     public void postGenerate(Tiles tiles){
         super.postGenerate(tiles);
