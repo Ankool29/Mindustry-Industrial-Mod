@@ -32,19 +32,33 @@ public class UiTest extends Mod{
             step(28, "INGAME", () -> {
                 Log.info("UIMARK rules waves=@ attack=@ enemies=@ profile=@", state.rules.waves, state.rules.attackMode, state.enemies, ResearchProfiles.industrialActive());
             });
-            step(34, "INGAME_RESEARCH", () -> ui.research.show());
-            step(40, "MENU", () -> {
+            step(31, "PAD_CONFIG", () -> {
+                var core = player.team().core();
+                var tile = world.tile(core.tile.x + 7, core.tile.y);
+                tile.setNet(mindustry.content.Blocks.advancedLaunchPad, player.team(), 0);
+                core.items.add(mindustry.content.Items.coal, 50);
+                control.input.config.showConfig(tile.build);
+            });
+            step(35, "ROUTES", () -> {
+                arc.scene.ui.layout.Table t = Reflect.get(control.input.config, "table");
+                Log.info("UIMARK routes button=@", t.find("industrial-routes") != null);
+                control.input.config.hideConfig();
+                RoutesUI.show();
+            });
+            step(39, "ROUTES_CLOSED", () -> Reflect.<arc.scene.ui.Dialog>get(RoutesUI.class, "dialog").hide());
+            step(42, "INGAME_RESEARCH", () -> ui.research.show());
+            step(48, "MENU", () -> {
                 ui.research.hide();
                 logic.reset();
                 state.set(mindustry.core.GameState.State.menu);
             });
-            step(44, "PLANET_SERPULO", () -> {
+            step(52, "PLANET_SERPULO", () -> {
                 ui.planet.show();
                 Reflect.invoke(ui.planet, "viewPlanet", new Object[]{Planets.serpulo, false}, Planet.class, boolean.class);
             });
-            step(50, "RESEARCH_SERPULO", () -> ui.research.show());
-            step(56, "DONE", () -> Log.info("UIMARK profile=@", ResearchProfiles.industrialActive()));
-            Time.runTask(60f * 60f, () -> Core.app.exit());
+            step(58, "RESEARCH_SERPULO", () -> ui.research.show());
+            step(64, "DONE", () -> Log.info("UIMARK profile=@", ResearchProfiles.industrialActive()));
+            Time.runTask(68f * 60f, () -> Core.app.exit());
         });
     }
 
