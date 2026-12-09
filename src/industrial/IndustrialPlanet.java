@@ -19,7 +19,7 @@ public class IndustrialPlanet extends Planet{
 
     public IndustrialPlanet(String name){
         super(name, Planets.sun, 1f, 3);
-        generator = new SerpuloPlanetGenerator();
+        generator = new IndustrialGenerator();
         meshLoader = () -> new HexMesh(this, 6);
         sectorSeed = 2;
         startSector = 170;
