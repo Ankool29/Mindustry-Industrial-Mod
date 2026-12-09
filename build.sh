@@ -45,6 +45,6 @@ if [ "${1:-}" = "test" ]; then
   (cd build/servertest/jar && jar cf ../run/config/mods/mi-test.jar .)
   cp build/mindustry-industrial.jar build/servertest/run/config/mods/
   (cd build/servertest/run && (sleep 25; echo mitest; sleep 20; echo exit) | timeout 180 java -jar "../../../$LIBS/server-release.jar" > ../server.log 2>&1 || true)
-  sed 's/\x1b\[[0-9;]*m//g' build/servertest/server.log | grep -E '\[PASS\]|\[FAIL\]|MITEST RESULT|Exception' || true
+  sed 's/\x1b\[[0-9;]*m//g' build/servertest/server.log | grep -E '\[FAIL\]|MITEST RESULT|Exception' || true
   sed 's/\x1b\[[0-9;]*m//g' build/servertest/server.log | grep -q 'MITEST RESULT pass=[0-9]* fail=0' || { echo "Server checks failed"; exit 1; }
 fi

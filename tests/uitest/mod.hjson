@@ -1,0 +1,8 @@
+name: "mi-ui-test"
+displayName: "MI UI harness (local only)"
+author: "test"
+version: "0"
+minGameVersion: "160"
+main: "miui.UiTest"
+java: true
+dependencies: ["mindustry-industrial"]

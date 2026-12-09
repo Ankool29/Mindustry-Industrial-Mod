@@ -27,3 +27,9 @@ Le profil industriel est chargé dans les objets du jeu uniquement quand on est 
 - `src/industrial/` : le mod. `tests/servertest/` : vérifications sur serveur sans affichage (jamais livrées).
 - `./build.sh test` : compile contre le jeu officiel, ajoute le dex Android si le SDK est présent, lance les vérifications.
 - Chaque push sur `main` compile dans GitHub Actions et met à jour la release `latest`.
+
+## Travailler avec Claude Code
+
+- `CLAUDE.md` : carte du code, commandes et règles d'économie, chargés automatiquement.
+- `/etape <description>` : réalise une étape du cahier de bout en bout (code, vérifications, PR, ligne dans `NOTES.md`).
+- `/verif` : état des vérifications et de la CI en trois lignes.

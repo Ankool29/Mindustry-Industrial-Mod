@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./build.sh:*)",
+      "Bash(tools/api.sh:*)",
+      "Bash(tools/src.sh:*)",
+      "Bash(tools/ui-shots.sh:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(grep:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)"
+    ],
+    "deny": [
+      "Read(./build/libs/**)",
+      "Read(./build/servertest/run/**)",
+      "Read(./build/uihome/**)",
+      "Read(./**/*.jar)"
+    ]
+  },
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "15000",
+    "MAX_MCP_OUTPUT_TOKENS": "15000"
+  }
+}

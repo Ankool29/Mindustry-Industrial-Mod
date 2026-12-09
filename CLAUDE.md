@@ -1,0 +1,40 @@
+# Mindustry Industrial — mod Java
+
+Factorio-like pacifique pour Mindustry **v160.8 officiel**, livré en mod (pas de fork).
+Cahier des charges : https://claude.ai/artifact/KHLEpKCiRFphbFKvJP3ypC — jalons J0 → J4.
+Le développeur n'a qu'un téléphone (Galaxy S25 Ultra) : tout se compile et se teste via ce dépôt et GitHub Actions.
+Répondre en français, court.
+
+## Carte du code (≈ 400 lignes, tout lire est inutile)
+- `src/industrial/IndustrialMod.java` — point d'entrée : crée la planète, l'arbre, les profils.
+- `IndustrialPlanet.java` — Serpulo pacifique (règles, nettoyage des ennemis, bannissements).
+- `CivilianFilter.java` — ce qui est civil / militaire.
+- `IndustrialTechTree.java` — arbre miroir de Serpulo, nœuds détachés, progression sous `industrial-req-*`.
+- `ResearchProfiles.java` — bascule profil classique ↔ industriel (cœur de la séparation).
+- `tests/servertest/` — 34 vérifications sur serveur sans affichage. `tests/uitest/` — pilote du client pour captures.
+
+## Commandes (préférer ces scripts à l'exploration)
+- `./build.sh test` — compile + 34 vérifications (~1 min). À lancer avant tout push.
+- `tools/api.sh <classe> [motif]` — signatures d'une classe du jeu, depuis le jar. **Premier réflexe pour l'API.**
+- `tools/src.sh [-g motif] <chemin>` — un fichier source officiel, mis en cache. Ne jamais cloner Mindustry (2 Go).
+- `tools/ui-shots.sh` — captures du vrai client (Xvfb). Seulement si l'interface change ; ne regarder que les captures utiles.
+
+## Économie de quota (règles)
+- Lire le minimum : `grep -n`, plages de lignes, `tools/api.sh -g`. Pas de fichiers entiers sans raison.
+- Ne jamais afficher de logs complets : filtrer (`grep -E 'FAIL|RESULT|Exception'`, `tail -20`).
+- Pas de rapports longs : une ligne par étape dans `NOTES.md`, c'est tout.
+- Une étape = une branche + une PR courte. Pas de sous-agents sauf demande explicite.
+- Ne pas relire ce qui vient d'être écrit ; ne pas re-vérifier ce que `build.sh test` vérifie déjà.
+
+## Pièges connus
+- L'environnement cloud bloque Maven Central et Gradle : on compile avec `javac` contre `Mindustry.jar` (releases GitHub, accessibles). Le dex Android (`d8`) n'existe que dans GitHub Actions.
+- `UnlockableContent.unlocked` est `protected` : passer par `Reflect.set`.
+- Le constructeur `TechNode` s'inscrit dans `TechTree.all` et écrase `content.techNode` : restaurer après coup (voir `IndustrialTechTree.load`).
+- `Block.isVisible()` exige `shownPlanets` contenant la planète : `root.addPlanet(planet)`.
+- Le client desktop lit `user.home` Java, pas `$HOME` : `-Duser.home=…`.
+- Ne jamais écrire dans les clés natives `*-unlocked` / `req-*` depuis le profil industriel.
+
+## Livraison
+Push sur `main` → Actions compile (+ dex), lance les vérifications, publie `Releases → latest`
+(lien fixe : https://github.com/Ankool29/Mindustry-Industrial-Mod/releases/download/latest/mindustry-industrial.jar).
+Fin de chaque étape : dire au développeur quoi tester sur le S25, en 3 à 5 points.
