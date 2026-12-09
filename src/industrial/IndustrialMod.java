@@ -20,6 +20,8 @@ public class IndustrialMod extends Mod{
         LaunchLogistics.init();
         ResearchProfiles.init(planet);
         TutorialHints.init(planet);
+        ExportRoutes.init(planet);
+        RoutesUI.init();
 
         Events.on(WorldLoadEvent.class, e -> {
             if(state.isCampaign() && state.getPlanet() == planet){

@@ -11,8 +11,8 @@ cp tests/uitest/mod.hjson build/uitest/classes/ && (cd build/uitest/classes && j
 cp build/mindustry-industrial.jar "$DATA/mods/"
 Xvfb :99 -screen 0 600x1000x24 >/dev/null 2>&1 & XPID=$!
 sleep 2
-DISPLAY=:99 timeout 150 java -Duser.home="$HOMEDIR" -jar build/libs/Mindustry.jar -testMobile > build/uitest/client.log 2>&1 & JPID=$!
-for name in PLANET_INDUSTRIAL RESEARCH_INDUSTRIAL LANDING INGAME INGAME_RESEARCH PLANET_SERPULO RESEARCH_SERPULO DONE; do
+DISPLAY=:99 timeout 180 java -Duser.home="$HOMEDIR" -jar build/libs/Mindustry.jar -testMobile > build/uitest/client.log 2>&1 & JPID=$!
+for name in PLANET_INDUSTRIAL RESEARCH_INDUSTRIAL LANDING INGAME PAD_CONFIG ROUTES INGAME_RESEARCH PLANET_SERPULO RESEARCH_SERPULO DONE; do
   for i in $(seq 1 60); do grep -q "UIMARK $name" build/uitest/client.log && break; sleep 1; done
   sleep 3; DISPLAY=:99 import -window root "build/shots/$name.png" 2>/dev/null || true
 done

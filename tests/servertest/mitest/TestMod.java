@@ -120,6 +120,52 @@ public class TestMod extends Mod{
 
         regions(ind);
         launchPads(ind);
+        routes(ind);
+    }
+
+    // --- J2.2: one destination per item ---
+    void routes(Planet ind){
+        Sector start = ind.sectors.get(ind.startSector);
+        Seq<Sector> others = ind.sectors.select(s -> s != start && !s.hasBase());
+        others.truncate(2);
+        Sector a = others.get(0), b = others.get(1);
+        for(Sector s : others){
+            if(s.save == null) s.save = fakeSlot();
+            s.info.hasCore = true;
+        }
+        SectorInfo.ExportStat coal = new SectorInfo.ExportStat(), graphite = new SectorInfo.ExportStat();
+        coal.mean = 2f;
+        graphite.mean = 1f;
+        a.info.export.put(Items.coal, coal);
+        a.info.export.put(Items.graphite, graphite);
+        a.info.destination = start;
+
+        float[] r = ExportRoutes.importRates(ind, start, null);
+        check(r[Items.coal.id] == 2f && r[Items.graphite.id] == 1f, "without routes, everything goes to the sector destination");
+        ExportRoutes.set(a, Items.graphite, b);
+        r = ExportRoutes.importRates(ind, start, null);
+        float[] rb = ExportRoutes.importRates(ind, b, null);
+        check(r[Items.coal.id] == 2f && r[Items.graphite.id] == 0f && rb[Items.graphite.id] == 1f && rb[Items.coal.id] == 0f,
+            "graphite routed to a second sector, coal still to the start");
+        check(Core.settings.getInt(ExportRoutes.prefix + a.id + "-graphite", -1) == b.id, "route saved under its own key");
+        loadSector(start);
+        ExportRoutes.apply();
+        check(start.info.getImportRate(ind, Items.coal) == 2f && start.info.getImportRate(ind, Items.graphite) == 0f, "played sector's landing pads see the routed rates");
+        start.info.refreshImportRates(ind);
+        Events.fire(new EventType.TurnEvent());
+        check(start.info.getImportRate(ind, Items.graphite) == 0f, "routes survive a native refresh at turn end");
+        ExportRoutes.set(a, Items.graphite, null);
+        check(ExportRoutes.importRates(ind, start, null)[Items.graphite.id] == 1f && !ExportRoutes.routed(a, Items.graphite), "clearing a route returns to the default destination");
+
+        Sector classic = Planets.serpulo.sectors.get(15);
+        loadSector(classic);
+        float[] before = classic.info.importRateCache == null ? null : classic.info.importRateCache.clone();
+        ExportRoutes.apply();
+        check(java.util.Arrays.equals(before, classic.info.importRateCache), "classic import rates untouched");
+
+        a.info.export.clear();
+        a.info.destination = null;
+        for(Sector s : others) s.info.hasCore = false;
     }
 
     // --- J2: launch pads ---
