@@ -18,8 +18,8 @@ public final class LaunchLogistics{
 
     public static final ItemStack[] padCost = ItemStack.with(Items.copper, 250, Items.lead, 150, Items.graphite, 80);
     public static final ItemStack[] landingCost = ItemStack.with(Items.copper, 200, Items.lead, 150);
-    public static final ItemStack[] padResearch = ItemStack.with(Items.copper, 600, Items.lead, 400, Items.graphite, 150);
-    public static final ItemStack[] landingResearch = ItemStack.with(Items.copper, 500, Items.lead, 400);
+    public static final ItemStack[] padResearch = ItemStack.with(Items.copper, 300, Items.lead, 200);
+    public static final ItemStack[] landingResearch = ItemStack.with(Items.copper, 250, Items.lead, 150);
     public static final float padPower = 2f;
 
     private static final ObjectMap<Block, State> natives = new ObjectMap<>(), industrial = new ObjectMap<>();

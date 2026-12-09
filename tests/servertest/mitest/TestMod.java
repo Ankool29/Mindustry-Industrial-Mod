@@ -137,8 +137,20 @@ public class TestMod extends Mod{
             && !Structs.contains(landing.requirements, st -> st.item != Items.copper && st.item != Items.lead), "pad buildable in a coal basin, landing pad in plains");
         TechNode padNode = IndustrialTechTree.byContent.get(pad), landNode = IndustrialTechTree.byContent.get(landing);
         check(padNode != null && landNode != null && landNode.parent == padNode && padNode.objectives.allMatch(o -> o instanceof Objectives.Research r && r.content instanceof Item i && plainsAndCoal.contains(i)), "launch pads in industrial tree, no sector objective " + (landNode == null ? null : landNode.parent.content) + " " + (padNode == null ? null : padNode.objectives));
-        check(!Structs.contains(padNode.requirements, st -> !plainsAndCoal.contains(st.item))
-            && Structs.contains(pad.techNode.requirements, st -> st.item == Items.copper), "pad research costs only copper, lead, graphite");
+        Seq<Item> plains = Seq.with(Items.copper, Items.lead, Items.sand);
+        check(!Structs.contains(padNode.requirements, st -> !plains.contains(st.item)) && !Structs.contains(landNode.requirements, st -> !plains.contains(st.item))
+            && padNode.objectives.allMatch(o -> !(o instanceof Objectives.Research r) || r.content instanceof Item i && plains.contains(i)), "pad research payable from the plains alone");
+        Sector start = ind.sectors.get(ind.startSector);
+        int steps = -1;
+        Seq<Sector> ring = Seq.with(start);
+        ObjectSet<Sector> seen = ObjectSet.with(start);
+        for(int d = 1; d <= 4 && steps < 0; d++){
+            Seq<Sector> next = new Seq<>();
+            for(Sector s : ring) for(Sector n : s.near()) if(seen.add(n)) next.add(n);
+            if(next.contains(n -> SectorRegions.of(n) == SectorRegions.Region.coal)) steps = d;
+            ring = next;
+        }
+        check(steps > 0 && steps <= 2, "a coal basin within 2 landings of the start (" + steps + ")");
         int depth = 0;
         for(TechNode n = padNode; n.parent != null; n = n.parent) depth++;
         check(depth <= 4, "launch pad early in tree (depth " + depth + ")");
