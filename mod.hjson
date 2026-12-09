@@ -1,0 +1,9 @@
+name: "mindustry-industrial"
+displayName: "Mindustry Industrial"
+author: "Ankool29"
+description: "Campagne industrielle pacifique façon Factorio, avec sa propre recherche, séparée de la campagne classique."
+version: "0.1.0"
+minGameVersion: "160"
+main: "industrial.IndustrialMod"
+java: true
+hidden: false

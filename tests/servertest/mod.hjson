@@ -1,0 +1,8 @@
+name: "mi-test"
+displayName: "MI test harness (local only)"
+author: "test"
+version: "0"
+minGameVersion: "160"
+main: "mitest.TestMod"
+java: true
+dependencies: ["mindustry-industrial"]

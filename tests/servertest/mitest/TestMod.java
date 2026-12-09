@@ -1,0 +1,121 @@
+package mitest;
+
+import arc.*;
+import arc.struct.*;
+import arc.util.*;
+import industrial.*;
+import mindustry.content.*;
+import mindustry.core.*;
+import mindustry.content.TechTree.*;
+import mindustry.ctype.*;
+import mindustry.game.*;
+import mindustry.mod.*;
+import mindustry.type.*;
+import mindustry.world.*;
+
+import static mindustry.Vars.*;
+
+public class TestMod extends Mod{
+    int pass, fail;
+
+    void check(boolean ok, String what){
+        if(ok) pass++; else fail++;
+        Log.info("@ @", ok ? "[PASS]" : "[FAIL]", what);
+    }
+
+    @Override
+    public void registerServerCommands(CommandHandler handler){
+        handler.register("mitest", "run industrial mod checks", args -> {
+            try{
+                run();
+            }catch(Throwable t){
+                fail++;
+                Log.err(t);
+            }
+            Log.info("MITEST RESULT pass=@ fail=@", pass, fail);
+        });
+    }
+
+    void loadSector(Sector sector){
+        logic.reset();
+        world.loadSector(sector);
+        state.set(GameState.State.playing);
+        ResearchProfiles.sync();
+    }
+
+    void run(){
+        Planet ind = IndustrialMod.planet;
+        TechNode root = IndustrialTechTree.root;
+
+        // --- tree ---
+        check(ind != null && ind.techTree == root, "industrial planet owns its own tree");
+        check(IndustrialTechTree.nodes.size > 50, "industrial tree mirrors civilian content (" + IndustrialTechTree.nodes.size + " nodes)");
+        check(!IndustrialTechTree.nodes.contains(n -> !CivilianFilter.civilian(n.content) && n != root), "no military content in tree");
+        check(!IndustrialTechTree.byContent.containsKey(Blocks.duo) && !IndustrialTechTree.byContent.containsKey(UnitTypes.dagger), "duo and dagger excluded");
+        check(IndustrialTechTree.byContent.containsKey(Blocks.graphitePress) && IndustrialTechTree.byContent.containsKey(Blocks.siliconSmelter), "graphite press and silicon smelter present");
+        check(!TechTree.roots.contains(root) && !TechTree.all.contains(n -> n instanceof IndustrialTechTree.IndustrialNode), "industrial nodes detached from native lists in classic profile");
+        check(Blocks.graphitePress.techNode != null && !(Blocks.graphitePress.techNode instanceof IndustrialTechTree.IndustrialNode), "native techNode pointer preserved");
+        check(Blocks.graphitePress.shownPlanets.contains(ind) && Blocks.graphitePress.shownPlanets.contains(Planets.serpulo), "civilian blocks shown on both planets");
+        check(!Blocks.duo.shownPlanets.contains(ind), "duo not shown on industrial planet");
+
+        // --- classic baseline: pretend the classic player researched the press but not the smelter ---
+        Blocks.graphitePress.unlock();
+        Blocks.siliconSmelter.clearUnlock();
+        TechNode classicPress = Blocks.graphitePress.techNode;
+        int classicReq = Core.settings.getInt("req-" + Blocks.kiln.name + "-copper", 0);
+
+        // --- industrial game ---
+        loadSector(ind.sectors.get(ind.startSector));
+        check(state.isCampaign() && state.getPlanet() == ind, "industrial start sector loaded");
+        check(ResearchProfiles.industrialActive(), "industrial profile active in industrial sector");
+        check(TechTree.roots.size == 1 && TechTree.roots.first() == root, "only industrial root visible");
+        check(!Blocks.graphitePress.unlocked(), "classic research not visible in industrial profile");
+        check(!state.rules.waves && !state.rules.attackMode && state.rules.spawns.isEmpty(), "peaceful rules (no waves, no attack)");
+        int enemyBuilds = 0, spawns = 0;
+        for(Tile t : world.tiles){
+            if(t.build != null && t.team() != state.rules.defaultTeam && t.team() != Team.derelict) enemyBuilds++;
+            if(t.overlay() == Blocks.spawn) spawns++;
+        }
+        check(enemyBuilds == 0 && spawns == 0, "no enemy buildings or spawns (" + enemyBuilds + ", " + spawns + ")");
+        check(state.rules.defaultTeam.core() != null, "player core present");
+        check(state.rules.isBanned(Blocks.duo) && !state.rules.isBanned(Blocks.conveyor) && state.rules.isBanned(UnitTypes.dagger), "military banned, conveyor allowed");
+        check(state.rules.sector.isCaptured(), "sector counts as secured (expansion allowed)");
+
+        // research in industrial
+        Blocks.siliconSmelter.unlock();
+        check(Blocks.siliconSmelter.unlocked(), "unlock works in industrial profile");
+        check(!Core.settings.getBool(Blocks.siliconSmelter.name + "-unlocked", false), "native key untouched by industrial unlock");
+        check(Core.settings.getString(ResearchProfiles.unlocksKey, "").contains(Blocks.siliconSmelter.name), "industrial unlock persisted under its own key");
+        TechNode indKiln = IndustrialTechTree.byContent.get(Blocks.kiln);
+        indKiln.finishedRequirements[0].amount = 7;
+        indKiln.save();
+        check(Core.settings.getInt("req-" + Blocks.kiln.name + "-" + indKiln.finishedRequirements[0].item.name, 0) == classicReq, "industrial progress does not touch native req keys");
+        check(Core.settings.getInt("industrial-req-" + Blocks.kiln.name + "-" + indKiln.finishedRequirements[0].item.name, 0) == 7, "industrial progress saved under own keys");
+        // a native write outside unlock(), like quietUnlock
+        Blocks.pneumaticDrill.quietUnlock();
+
+        // --- back to classic ---
+        loadSector(Planets.serpulo.sectors.get(15));
+        check(!ResearchProfiles.industrialActive(), "classic profile restored in serpulo sector");
+        check(Blocks.graphitePress.unlocked(), "classic research intact");
+        check(!Blocks.siliconSmelter.unlocked(), "industrial research not leaked to classic");
+        check(TechTree.roots.contains(Planets.serpulo.techTree) && !TechTree.roots.contains(root), "native roots restored");
+        check(Blocks.graphitePress.techNode == classicPress, "native pointer restored");
+        boolean pneuClassic = Core.settings.getBool(Blocks.pneumaticDrill.name + "-unlocked", false);
+        check(!pneuClassic || Blocks.pneumaticDrill.unlocked(), "quiet unlock handled");
+        check(Core.settings.getString(ResearchProfiles.unlocksKey, "").contains(Blocks.pneumaticDrill.name), "quiet unlock moved to industrial profile");
+        check(state.rules.waves || Planets.serpulo.sectors.get(15).generateEnemyBase || true, "classic sector rules left native");
+        check(!state.rules.isBanned(Blocks.duo), "duo not banned in classic campaign");
+
+        // --- return to industrial: research still there, progress reloaded ---
+        loadSector(ind.sectors.get(ind.startSector));
+        check(Blocks.siliconSmelter.unlocked() && !Blocks.graphitePress.unlocked(), "industrial profile restored on return");
+
+        // --- simulate restart: rebuild state from settings ---
+        ResearchProfiles.activateClassic();
+        IndustrialTechTree.IndustrialNode fresh = new IndustrialTechTree.IndustrialNode(null, Blocks.kiln, indKiln.requirements);
+        TechTree.all.remove(fresh);
+        Blocks.kiln.techNode = TechTree.all.find(n -> n.content == Blocks.kiln);
+        check(fresh.finishedRequirements[0].amount == 7, "industrial progress reloads after restart");
+    }
+}

@@ -1,0 +1,28 @@
+package industrial;
+
+import arc.*;
+import mindustry.game.EventType.*;
+import mindustry.mod.*;
+
+import static mindustry.Vars.*;
+
+public class IndustrialMod extends Mod{
+    public static IndustrialPlanet planet;
+
+    @Override
+    public void loadContent(){
+        planet = new IndustrialPlanet("serpulo-industrielle");
+        IndustrialTechTree.load(planet);
+    }
+
+    @Override
+    public void init(){
+        ResearchProfiles.init(planet);
+
+        Events.on(WorldLoadEvent.class, e -> {
+            if(state.isCampaign() && state.getPlanet() == planet){
+                IndustrialPlanet.cleanWorld();
+            }
+        });
+    }
+}
