@@ -121,6 +121,16 @@ public class TestMod extends Mod{
         regions(ind);
     }
 
+    static Saves.SaveSlot fakeSlot(){
+        try{
+            var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            return (Saves.SaveSlot)((sun.misc.Unsafe)f.get(null)).allocateInstance(Saves.SaveSlot.class);
+        }catch(Exception e){
+            throw new RuntimeException(e);
+        }
+    }
+
     // --- J1: sector specialisation ---
     void regions(Planet ind){
         ObjectIntMap<SectorRegions.Region> count = new ObjectIntMap<>();
@@ -148,5 +158,14 @@ public class TestMod extends Mod{
         loadSector(start);
         check(start.info.resources.containsAll(Seq.with(Items.copper, Items.lead, Items.sand)), "start sector guarantees copper, lead, sand");
         check(state.rules.defaultTeam.core() != null && state.rules.spawns.isEmpty(), "start sector still playable and peaceful");
+        // the server has no saves: give the start sector a fake one, as on a phone after landing
+        if(start.save == null) start.save = fakeSlot();
+        start.info.hasCore = true;
+        Sector next = start.near().find(n -> !n.hasBase());
+        Sector far = ind.sectors.find(n -> !n.hasBase() && !n.near().contains(Sector::hasBase));
+        check(start.hasBase() && next != null && ind.generator.allowLanding(next) && ind.generator.findLaunchCandidate(next, start) == start,
+            "a shard core can launch to a neighbour (no Foundation needed) " + start.hasBase() + " " + next + " " + (next != null && ind.generator.allowLanding(next)) + " " + (next == null ? null : ind.generator.findLaunchCandidate(next, start)) + " " + ind.allowLaunchToNumbered);
+        check(far != null && !ind.generator.allowLanding(far), "far sectors stay out of reach");
+        check(Planets.serpulo.generator.getClass() == mindustry.maps.planet.SerpuloPlanetGenerator.class, "classic Foundation rule untouched");
     }
 }
