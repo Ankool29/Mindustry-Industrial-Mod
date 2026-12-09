@@ -121,6 +121,47 @@ public class TestMod extends Mod{
         regions(ind);
         launchPads(ind);
         routes(ind);
+        colonyStock(ind);
+    }
+
+    // --- bug: a colonised sector loses its core stock after save + reload ---
+    void colonyStock(Planet ind){
+        Sector start = ind.sectors.get(ind.startSector);
+        Sector colony = ind.sectors.find(n -> n != start && !n.hasBase() && n.near().contains(start));
+        if(colony == null) colony = ind.sectors.find(n -> n != start && !n.hasBase());
+        loadSector(colony);
+        state.rules.sector = colony;
+        var core = state.rules.defaultTeam.core();
+        check(core != null, "colony has a core");
+        if(core == null) return;
+        core.items.clear();
+        core.items.add(Items.copper, 900);
+        core.items.add(Items.lead, 600);
+        Log.info("colony before save: copper=@ cap=@", core.items.get(Items.copper), core.storageCapacity);
+        arc.files.Fi file = Core.files.local("mitest-colony.msav");
+        mindustry.io.SaveIO.save(file);
+        Log.info("colony info after save: items=@ hasCore=@", colony.info.items, colony.info.hasCore);
+        if(colony.save == null) colony.save = fakeSlot();
+        colony.info.hasCore = true;
+        Log.info("colony production=@ export=@ storage=@", colony.info.production, colony.info.export, colony.info.storageCapacity);
+        // play elsewhere for a while: the colony is simulated off-screen
+        loadSector(start);
+        for(int i = 0; i < 5; i++) universe.runTurn();
+        Log.info("colony info after 5 turns: @", colony.info.items);
+        logic.reset();
+        try{
+            mindustry.io.SaveIO.load(file, world.makeSectorContext(colony));
+        }catch(Exception e){
+            throw new RuntimeException(e);
+        }
+        state.set(GameState.State.playing);
+        ResearchProfiles.sync();
+        var after = state.rules.defaultTeam.core();
+        Log.info("colony after load: copper=@ cap=@ info=@", after == null ? -1 : after.items.get(Items.copper), after == null ? -1 : after.storageCapacity, colony.info.items);
+        Core.settings.put("mitest-dirty", 1);
+        Events.fire(new EventType.SectorLaunchEvent(colony));
+        check(!Core.settings.modified(), "settings flushed to disk right after a landing on the industrial planet");
+        check(after != null && after.items.get(Items.copper) == 900 && after.items.get(Items.lead) == 600, "colony core keeps its stock after save and reload");
     }
 
     // --- J2.2: one destination per item ---

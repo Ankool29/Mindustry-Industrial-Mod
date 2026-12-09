@@ -22,6 +22,7 @@ public class IndustrialMod extends Mod{
         TutorialHints.init(planet);
         ExportRoutes.init(planet);
         RoutesUI.init();
+        SafeSaves.init(planet);
 
         Events.on(WorldLoadEvent.class, e -> {
             if(state.isCampaign() && state.getPlanet() == planet){

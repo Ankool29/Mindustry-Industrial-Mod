@@ -57,8 +57,43 @@ public class UiTest extends Mod{
                 Reflect.invoke(ui.planet, "viewPlanet", new Object[]{Planets.serpulo, false}, Planet.class, boolean.class);
             });
             step(58, "RESEARCH_SERPULO", () -> ui.research.show());
-            step(64, "DONE", () -> Log.info("UIMARK profile=@", ResearchProfiles.industrialActive()));
-            Time.runTask(68f * 60f, () -> Core.app.exit());
+            Sector[] colony = {null};
+            step(62, "COLONY_LAUNCH", () -> {
+                ui.research.hide();
+                ui.planet.hide();
+                Sector start = ind.sectors.get(ind.startSector);
+                colony[0] = start.near().find(n -> !n.hasBase());
+                Log.info("UIMARK colony start items=@", start.items());
+                ItemSeq res = new ItemSeq();
+                res.add(Items.copper, 500);
+                res.add(Items.sand, 200);
+                universe.updateLoadout((mindustry.world.blocks.storage.CoreBlock)Blocks.coreShard);
+                universe.updateLaunchResources(res);
+                control.playSector(start, colony[0]);
+            });
+            step(70, "COLONY_LANDED", () -> {
+                var core = player.team().core();
+                Log.info("UIMARK colony landed sector=@ copper=@", state.rules.sector, core == null ? -1 : core.items.get(Items.copper));
+                if(core != null) core.items.add(Items.lead, 333);
+            });
+            step(74, "COLONY_LEAVE", () -> {
+                //quit to the menu, as when closing the app
+                control.saves.getCurrent().save();
+                logic.reset();
+                state.set(mindustry.core.GameState.State.menu);
+            });
+            step(82, "COLONY_BACK", () -> {
+                //simulate a restart: sector info is read back from the settings
+                for(Sector s2 : ind.sectors) s2.loadInfo();
+                Log.info("UIMARK colony info items=@ hasCore=@ save=@", colony[0].info.items.toString().replace("\n", " "), colony[0].info.hasCore, colony[0].save != null);
+                control.playSector(colony[0]);
+            });
+            step(90, "COLONY_CHECK", () -> {
+                var core = player.team().core();
+                Log.info("UIMARK colony back sector=@ copper=@ lead=@", state.rules.sector, core == null ? -1 : core.items.get(Items.copper), core == null ? -1 : core.items.get(Items.lead));
+            });
+            step(96, "DONE", () -> Log.info("UIMARK profile=@", ResearchProfiles.industrialActive()));
+            Time.runTask(100f * 60f, () -> Core.app.exit());
         });
     }
 
