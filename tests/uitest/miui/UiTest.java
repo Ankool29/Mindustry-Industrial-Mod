@@ -132,7 +132,16 @@ public class UiTest extends Mod{
                 for(int i = 0; i < 4; i++) world.tile(core.tile.x - 5 + i * 4, core.tile.y - 5).setNet(tier2[i], player.team(), 0);
                 world.build(core.tile.x + 3, core.tile.y - 5).liquids.add(Intermediates.dirtyWater, 30f);
                 for(Item i : new Item[]{Intermediates.hardAlloy, Intermediates.motor, Intermediates.advancedCircuit, Intermediates.residue}) core.items.add(i, 40);
-                control.input.block = Blocks.blastDrill;
+                //J6: iridium vein and its drill
+                for(var c : new mindustry.ctype.UnlockableContent[]{Iridium.drill, Iridium.item}) c.unlock();
+                for(int x = 5; x < 13; x++) for(int y = -2; y < 3; y++){
+                    var o = world.tile(core.tile.x + x, core.tile.y + y);
+                    o.setBlock(Blocks.air);
+                    o.setFloor(Blocks.craters.asFloor());
+                    o.setOverlay(Iridium.ore);
+                }
+                world.tile(core.tile.x + 7, core.tile.y).setNet(Iridium.drill, player.team(), 0);
+                control.input.block = Iridium.drill;
                 control.input.config.showConfig(world.build(core.tile.x, core.tile.y + 5));
             });
             step(101, "ASSEMBLER_RESEARCH", () -> {
@@ -141,7 +150,7 @@ public class UiTest extends Mod{
             });
             step(107, "ASSEMBLER_INFO", () -> {
                 ui.research.hide();
-                ui.content.show(Intermediates.etcher);
+                ui.content.show(Iridium.drill);
             });
             step(113, "MAP_PLANET", () -> {
                 ui.content.hide();

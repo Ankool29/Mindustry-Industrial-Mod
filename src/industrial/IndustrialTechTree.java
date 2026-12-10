@@ -110,6 +110,10 @@ public final class IndustrialTechTree{
         TechNode dirtyWater = add(added, etcher, Intermediates.dirtyWater);
         add(added, dirtyWater, Intermediates.purifier, ItemStack.with(Intermediates.gear, 100, Items.metaglass, 80));
 
+        //J6: the drill comes first, iridium is discovered by mining it
+        add(added, byContent.get(Blocks.laserDrill), Iridium.drill, ItemStack.with(Intermediates.motor, 100, Intermediates.hardAlloy, 150, Intermediates.advancedCircuit, 50, Items.thorium, 200));
+        add(added, byContent.get(Items.thorium), Iridium.item).objectives.add(new Produce(Iridium.item));
+
         for(var entry : Intermediates.costs){
             TechNode node = byContent.get(entry.key);
             if(node == null) continue;
