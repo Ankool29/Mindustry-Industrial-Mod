@@ -11,3 +11,14 @@
 - 2026-12-10 · J4.1 destination par rampe · chaque rampe a son matériau et sa destination, un même matériau peut partir vers plusieurs secteurs (une rampe par secteur), arrivées réparties selon les envois réels même secteur fermé, rampe sans destination = attend (la cargaison n'est plus perdue), liste des rampes, sources réelles sur la plateforme ; remplace les routes par ressource (reprises automatiquement), 107/107 vérifs + captures client OK · arcs de la carte des planètes encore natifs (une seule destination) · à tester sur S25 : même matériau vers 2 secteurs.
 - 2026-12-10 · J4.2 carte logistique · secteurs et flux avec débits, isolement par secteur ou par ressource, alertes (rampe sans destination, pas de plateforme), bouton sur la planète et dans la liste des rampes ; 113/113 vérifs + captures portrait et paysage OK (faux réseau de 17 secteurs) · à tester sur S25 : zoom à deux doigts, alertes, bouton planète.
 - 2026-12-10 · J5 chaînes palier 2 · alliage dur, moteur, circuit avancé ; déchets résidus et eau sale qui arrêtent l'usine ; recycleur (résidus → sable) et épurateur ; 9 bâtiments avancés coûtent ces produits ; arbre vérifié sans blocage, 121/121 vérifs + captures OK · à tester sur S25 : blocage par les déchets, boucle d'eau, équilibre des débits.
+
+## Suite validée (10/12/2026) : donner un intérêt à l'autre bout de la planète
+Mesure : 272 secteurs, jusqu'à 14 de distance du départ ; région la plus proche : charbon, titane, spores 1 ; thorium 2 ; épaves 4. Trains abandonnés (cartes trop petites).
+- **J6 régions lointaines** : thorium à 5 secteurs ou plus, nouveau minerai rare à 9 ou plus ; régions lointaines sans cuivre, sable ni charbon ; la foreuse du minerai rare consomme moteurs et alliage dur (livraisons dans les deux sens).
+  - Les secteurs où le joueur a déjà une base gardent leur région et leurs ressources. Or `SectorRegions.of` ne dépend que de la position : il faut mémoriser l'ancienne région de ces secteurs avant de changer la règle.
+  - Distance = nombre de secteurs par `Sector.near()` depuis `startSector` (à calculer une fois, réutilisée en J7).
+  - Adapter la simulation de l'arbre dans `TestMod.intermediates` (minerai rare atteignable sans blocage).
+- **J7 trois rampes + distance** : légère (200/min), lourde (600/min), orbitale (2 000/min, coûte du minerai rare) ; plein débit vers les voisins, puis ralentissement par secteur ; distance et débit affichés au choix de la destination et sur la carte.
+- **J8 carburant de fusée** (pétrole ou spores) : facultatif pour la légère, obligatoire pour les deux autres.
+- **J9 spatioport** à l'opposé du départ : grand chantier alimenté par le réseau, ouvre la seconde planète (idée pour plus tard : contraintes et ressources propres, échanges interplanétaires).
+- À étudier : débloquer les rampes par les livraisons.
