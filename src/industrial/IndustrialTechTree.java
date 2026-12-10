@@ -95,9 +95,20 @@ public final class IndustrialTechTree{
         //no cost: both recipes come with the assembler
         add(added, assembler, Intermediates.gear);
         TechNode cable = add(added, assembler, Intermediates.cable);
-        add(added, cable, Intermediates.circuit, ItemStack.with(Items.silicon, 50, Intermediates.cable, 100));
+        TechNode circuit = add(added, cable, Intermediates.circuit, ItemStack.with(Items.silicon, 50, Intermediates.cable, 100));
         TechNode press = add(added, assembler, Intermediates.beamPress, ItemStack.with(Items.titanium, 100, Items.graphite, 100, Intermediates.gear, 100));
         add(added, press, Intermediates.titaniumBeam);
+
+        //J5: second tier; by-products come with the factory that makes them
+        TechNode furnace = add(added, press, Intermediates.alloyFurnace, ItemStack.with(Intermediates.titaniumBeam, 80, Intermediates.circuit, 50, Items.coal, 100));
+        TechNode alloy = add(added, furnace, Intermediates.hardAlloy);
+        TechNode residue = add(added, furnace, Intermediates.residue);
+        add(added, residue, Intermediates.recycler, ItemStack.with(Intermediates.residue, 30, Intermediates.gear, 50));
+        add(added, alloy, Intermediates.motor, ItemStack.with(Intermediates.hardAlloy, 50, Intermediates.gear, 100, Intermediates.cable, 100));
+        TechNode etcher = add(added, circuit, Intermediates.etcher, ItemStack.with(Intermediates.hardAlloy, 50, Intermediates.circuit, 100, Items.metaglass, 50));
+        add(added, etcher, Intermediates.advancedCircuit);
+        TechNode dirtyWater = add(added, etcher, Intermediates.dirtyWater);
+        add(added, dirtyWater, Intermediates.purifier, ItemStack.with(Intermediates.gear, 100, Items.metaglass, 80));
 
         for(var entry : Intermediates.costs){
             TechNode node = byContent.get(entry.key);
