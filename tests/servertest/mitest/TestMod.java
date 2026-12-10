@@ -260,6 +260,51 @@ public class TestMod extends Mod{
         world.tile(pos3).setBlock(Blocks.air);
         check(stored && !Core.settings.has(key), "choice forgotten when the pad is removed");
 
+        // --- J4.2: logistics network ---
+        for(Sector s : Seq.with(a, b, c)) Core.settings.remove(ExportRoutes.landingPrefix + s.id);
+        from.info.export.clear();
+        from.info.handleItemExport(Items.coal, 0);
+        from.info.export.get(Items.coal).mean = 3f;
+        if(from.save == null) from.save = fakeSlot();
+        from.info.hasCore = true;
+        LogisticsNetwork net = LogisticsNetwork.build(ind);
+        var la = net.link(from, a, Items.coal);
+        var lc = net.link(from, c, Items.coal);
+        check(la != null && lc != null && Math.abs(la.rate + lc.rate - 3f) < 0.01f && net.link(from, b, Items.coal) == null, "network: one link per destination, rates add up");
+        check(!la.noLanding && !net.node(a).alert, "network: no alert for a sector whose pads are unknown");
+        Core.settings.put(ExportRoutes.landingPrefix + a.id, "copper,coal");
+        Core.settings.put(ExportRoutes.landingPrefix + c.id, "");
+        from.info.export.clear();
+        net = LogisticsNetwork.build(ind);
+        la = net.link(from, a, Items.coal);
+        lc = net.link(from, c, Items.coal);
+        check(la != null && la.rate == 0f && !la.noLanding && lc != null && lc.noLanding && net.node(c).alert, "network: idle links kept, missing landing pad reported");
+        Core.settings.put(RoutedPad.prefix + a.id + "-12345", "-1|lead||0");
+        check(LogisticsNetwork.build(ind).node(a).waitingPads == 1, "network: pad without destination reported");
+        Core.settings.remove(RoutedPad.prefix + a.id + "-12345");
+        boolean[] had = new boolean[ind.sectors.size];
+        for(Sector s : ind.sectors){
+            had[s.id] = s.hasBase();
+            if(!had[s.id]){
+                s.save = fakeSlot();
+                s.info.hasCore = true;
+            }
+        }
+        long start = System.nanoTime();
+        net = LogisticsNetwork.build(ind);
+        long ms = (System.nanoTime() - start) / 1000000;
+        boolean finite = !net.nodes.contains(n -> Float.isNaN(n.x) || Float.isNaN(n.y) || Float.isInfinite(n.x));
+        check(net.nodes.size == ind.sectors.size && finite && ms < 400, "network: whole planet laid out (" + net.nodes.size + " sectors, " + ms + " ms)");
+        for(Sector s : ind.sectors){
+            if(!had[s.id]){
+                s.save = null;
+                s.info.hasCore = false;
+            }
+        }
+        ExportRoutes.updateLandings();
+        check(Core.settings.has(ExportRoutes.landingPrefix + from.id) && !ExportRoutes.mayLand(from, Items.thorium), "landing pads of the played sector recorded");
+        for(Sector s : Seq.with(a, b, c, from)) Core.settings.remove(ExportRoutes.landingPrefix + s.id);
+
         // old route per item taken over by the pad
         RoutedPad p4 = placePad(world.tile(pos3));
         ExportRoutes.set(from, Items.titanium, c);

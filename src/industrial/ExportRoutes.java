@@ -24,6 +24,7 @@ public final class ExportRoutes{
     public static final String prefix = "industrial-route-";
     public static final String sharePrefix = "industrial-share-";
     static final String filledPrefix = "industrial-filled-destination-";
+    public static final String landingPrefix = "industrial-landing-";
     static Planet planet;
 
     /** Parsed splits, by sector id; reparsed when the stored text changes. */
@@ -40,7 +41,10 @@ public final class ExportRoutes{
         Core.app.addListener(new arc.ApplicationListener(){
             @Override
             public void update(){
-                if(active() && state.isPlaying() && timer.get(60f)) updateShares();
+                if(active() && state.isPlaying() && timer.get(60f)){
+                    updateShares();
+                    updateLandings();
+                }
                 //cheap; a native refresh left in place would reset the landing pads' arrival timers
                 apply();
             }
@@ -104,6 +108,23 @@ public final class ExportRoutes{
         String key = sharePrefix + state.rules.sector.id, value = text.toString();
         if(value.isEmpty()) return; //nothing sent yet: keep the last known split
         if(!value.equals(Core.settings.getString(key, ""))) Core.settings.put(key, value);
+    }
+
+    /** Stores the items that the landing pads of the played sector receive, so that other sectors can be warned. */
+    public static void updateLandings(){
+        if(!active()) return;
+        Seq<String> names = new Seq<>();
+        for(Building b : state.rules.defaultTeam.data().getBuildings(Blocks.landingPad)){
+            if(b instanceof LandingPad.LandingPadBuild pad && pad.config != null) names.addUnique(pad.config.name);
+        }
+        String key = landingPrefix + state.rules.sector.id, value = names.sort().toString(",");
+        if(!Core.settings.has(key) || !value.equals(Core.settings.getString(key, ""))) Core.settings.put(key, value);
+    }
+
+    /** @return false only when the sector is known to have no landing pad for this item. */
+    public static boolean mayLand(Sector sector, Item item){
+        String key = landingPrefix + sector.id;
+        return !Core.settings.has(key) || Structs.contains(Core.settings.getString(key, "").split(","), item.name);
     }
 
     /** @return the part (0-1) of the exports of this item that {@code from} sends to {@code to}. */

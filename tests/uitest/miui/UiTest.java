@@ -1,6 +1,8 @@
 package miui;
 
 import arc.*;
+import arc.math.*;
+import arc.struct.*;
 import arc.util.*;
 import industrial.*;
 import mindustry.content.*;
@@ -135,8 +137,66 @@ public class UiTest extends Mod{
                 ui.research.hide();
                 ui.content.show(Intermediates.assembler);
             });
-            step(113, "DONE", () -> Log.info("UIMARK profile=@", ResearchProfiles.industrialActive()));
-            Time.runTask(117f * 60f, () -> Core.app.exit());
+            step(113, "MAP_PLANET", () -> {
+                ui.content.hide();
+                ui.planet.show();
+                Reflect.invoke(ui.planet, "viewPlanet", new Object[]{ind, false}, Planet.class, boolean.class);
+            });
+            step(119, "MAP", () -> {
+                Log.info("UIMARK map button=@", ui.planet.buttons.find("industrial-logistics") != null);
+                ui.planet.hide();
+                state.set(mindustry.core.GameState.State.paused);
+                // a large fake network around the played sector
+                Sector home = state.rules.sector;
+                Seq<Sector> net = Seq.with(home);
+                for(int i = 0; i < net.size && net.size < 16; i++){
+                    for(Sector n : net.get(i).near()) if(!net.contains(n) && Mathf.randomSeed(n.id) < 0.6f && net.size < 16) net.add(n);
+                }
+                Item[] goods = {Items.copper, Items.coal, Items.titanium, Items.lead, Items.graphite, Intermediates.gear, Intermediates.circuit};
+                for(int i = 0; i < net.size; i++){
+                    Sector sec = net.get(i);
+                    if(sec != home && !sec.hasBase()){
+                        try{
+                            var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+                            f.setAccessible(true);
+                            sec.save = (mindustry.game.Saves.SaveSlot)((sun.misc.Unsafe)f.get(null)).allocateInstance(mindustry.game.Saves.SaveSlot.class);
+                        }catch(Exception ex){
+                            throw new RuntimeException(ex);
+                        }
+                        sec.info.hasCore = true;
+                        sec.info.items.add(Items.copper, 1500 + i * 300);
+                        sec.info.items.add(Items.titanium, i * 120);
+                    }
+                }
+                StringBuilder share;
+                for(int i = 1; i < net.size; i++){
+                    Sector sec = net.get(i);
+                    share = new StringBuilder();
+                    for(int k = 0; k < 2 + i % 2; k++){
+                        Item good = goods[(i + k * 3) % goods.length];
+                        sec.info.handleItemExport(good, 0);
+                        sec.info.export.get(good).mean = 1f + i * 0.4f;
+                        if(share.length() > 0) share.append(';');
+                        share.append(good.name).append(':').append(k == 0 ? home.id : net.get((i * 5 + k) % net.size).id).append("=60,").append(net.get((i + 3) % net.size).id).append("=40");
+                    }
+                    Core.settings.put(ExportRoutes.sharePrefix + sec.id, share.toString());
+                }
+                Core.settings.put(ExportRoutes.landingPrefix + net.get(4).id, "sand");
+                Core.settings.put(ExportRoutes.landingPrefix + home.id, "copper,coal,titanium,lead,graphite," + Intermediates.gear.name + "," + Intermediates.circuit.name);
+                Core.settings.put(RoutedPad.prefix + net.get(6).id + "-1", "-1|lead||0");
+                LogisticsMap.show();
+            });
+            step(125, "MAP_SECTOR", () -> Reflect.invoke(LogisticsMap.class, "select", new Object[]{state.rules.sector}, Sector.class));
+            step(131, "MAP_ITEM", () -> {
+                Reflect.set(LogisticsMap.class, "filter", Items.coal);
+                Reflect.invoke(LogisticsMap.class, "select", new Object[]{null}, Sector.class);
+            });
+            step(137, "MAP_WIDE", () -> {
+                Core.graphics.setWindowSize(1000, 600);
+                Reflect.invoke(LogisticsMap.class, "select", new Object[]{state.rules.sector}, Sector.class);
+            });
+            step(143, "DONE", () -> Log.info("UIMARK profile=@", ResearchProfiles.industrialActive()));
+            Time.runTask(147f * 60f, () -> Core.app.exit());
         });
     }
 

@@ -19,9 +19,14 @@ public final class RoutesUI{
         if(dialog == null){
             dialog = new BaseDialog("@industrial.pads.title");
             dialog.addCloseButton();
+            dialog.buttons.button("@industrial.map.title", Icon.map, LogisticsMap::show).size(210f, 64f);
         }
         rebuild();
         dialog.show();
+    }
+
+    static void hide(){
+        if(dialog != null) dialog.hide();
     }
 
     static void rebuild(){
