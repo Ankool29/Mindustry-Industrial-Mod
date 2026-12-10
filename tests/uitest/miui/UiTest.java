@@ -34,18 +34,39 @@ public class UiTest extends Mod{
             });
             step(31, "PAD_CONFIG", () -> {
                 var core = player.team().core();
-                var tile = world.tile(core.tile.x + 7, core.tile.y);
-                tile.setNet(mindustry.content.Blocks.advancedLaunchPad, player.team(), 0);
-                core.items.add(mindustry.content.Items.coal, 50);
+                Sector colonyA = ind.sectors.get(ind.startSector).near().first();
+                colonyA.info.hasCore = true;
+                try{
+                    var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+                    f.setAccessible(true);
+                    colonyA.save = (mindustry.game.Saves.SaveSlot)((sun.misc.Unsafe)f.get(null)).allocateInstance(mindustry.game.Saves.SaveSlot.class);
+                }catch(Exception ex){
+                    throw new RuntimeException(ex);
+                }
+                for(int i = 0; i < 2; i++){
+                    var other = world.tile(core.tile.x - 4 + i * 5, core.tile.y - 7);
+                    other.setNet(Blocks.advancedLaunchPad, player.team(), 0);
+                    ((RoutedPad)other.build).setFilter(Items.copper);
+                }
+                var tile = world.tile(core.tile.x + 1, core.tile.y + 6);
+                tile.setNet(Blocks.advancedLaunchPad, player.team(), 0);
+                core.items.add(Items.coal, 50);
+                for(Item it : new Item[]{Items.copper, Items.lead, Items.sand, Items.coal, Intermediates.gear}) it.unlock();
+                ((RoutedPad)tile.build).setFilter(Items.coal);
+                ((RoutedPad)tile.build).setDestination(colonyA);
                 control.input.config.showConfig(tile.build);
+                player.unit().set(tile.worldx(), tile.worldy());
             });
-            step(35, "ROUTES", () -> {
-                arc.scene.ui.layout.Table t = Reflect.get(control.input.config, "table");
-                Log.info("UIMARK routes button=@", t.find("industrial-routes") != null);
+            step(37, "ROUTES", () -> {
                 control.input.config.hideConfig();
                 RoutesUI.show();
             });
-            step(39, "ROUTES_CLOSED", () -> Reflect.<arc.scene.ui.Dialog>get(RoutesUI.class, "dialog").hide());
+            step(41, "ROUTES_CLOSED", () -> {
+                Reflect.<arc.scene.ui.Dialog>get(RoutesUI.class, "dialog").hide();
+                Sector colonyA = ind.sectors.get(ind.startSector).near().first();
+                colonyA.save = null;
+                colonyA.info.hasCore = false;
+            });
             step(42, "INGAME_RESEARCH", () -> ui.research.show());
             step(48, "MENU", () -> {
                 ui.research.hide();
