@@ -12,12 +12,14 @@ public class IndustrialMod extends Mod{
     @Override
     public void loadContent(){
         planet = new IndustrialPlanet("serpulo-industrielle");
+        Intermediates.load();
         IndustrialTechTree.load(planet);
     }
 
     @Override
     public void init(){
         LaunchLogistics.init();
+        Intermediates.init();
         ResearchProfiles.init(planet);
         TutorialHints.init(planet);
         ExportRoutes.init(planet);

@@ -122,6 +122,7 @@ public class TestMod extends Mod{
         launchPads(ind);
         routes(ind);
         colonyStock(ind);
+        intermediates(ind);
     }
 
     // --- bug: a colonised sector loses its core stock after save + reload ---
@@ -162,6 +163,123 @@ public class TestMod extends Mod{
         Events.fire(new EventType.SectorLaunchEvent(colony));
         check(!Core.settings.modified(), "settings flushed to disk right after a landing on the industrial planet");
         check(after != null && after.items.get(Items.copper) == 900 && after.items.get(Items.lead) == 600, "colony core keeps its stock after save and reload");
+    }
+
+    // --- J3: intermediate products ---
+    void tick(mindustry.gen.Building b, int ticks){
+        for(int i = 0; i < ticks; i++) b.update();
+    }
+
+    Assembler.AssemblerBuild place(Tile tile, Item recipe){
+        tile.setBlock(Intermediates.assembler, state.rules.defaultTeam, 0, Intermediates.assembler::newBuilding);
+        var b = (Assembler.AssemblerBuild)tile.build;
+        b.configureAny(recipe);
+        return b;
+    }
+
+    static boolean costs(Block block, Item item){
+        return Structs.contains(block.requirements, s -> s.item == item);
+    }
+
+    void intermediates(Planet ind){
+        Item gear = Intermediates.gear, cable = Intermediates.cable, circuit = Intermediates.circuit, beam = Intermediates.titaniumBeam;
+        Assembler asm = Intermediates.assembler;
+
+        loadSector(Planets.serpulo.sectors.get(15));
+        check(costs(Blocks.pneumaticDrill, Items.copper) && !Intermediates.costs.keys().toSeq().contains(b -> Structs.contains(b.requirements, s -> Intermediates.is(s.item))), "classic building costs native");
+        check(asm.techNode == null && !asm.isOnPlanet(Planets.serpulo) && !gear.isOnPlanet(Planets.serpulo) && !asm.unlocked(), "intermediates absent from classic Serpulo");
+        float nativeTime = Blocks.pneumaticDrill.buildTime;
+
+        loadSector(ind.sectors.get(ind.startSector));
+        check(costs(Blocks.pneumaticDrill, gear) && !costs(Blocks.pneumaticDrill, Items.copper) && Blocks.pneumaticDrill.buildTime > 0f, "pneumatic drill costs gears on the industrial planet");
+        check(asm.isOnPlanet(ind) && asm.isVisible() && !state.rules.isBanned(asm) && !state.rules.isBanned(Intermediates.beamPress), "assembler and beam press available on the industrial planet");
+        check(!gear.localizedName.contains("mindustry-industrial") && !asm.localizedName.contains("mindustry-industrial"), "names translated (" + gear.localizedName + ", " + asm.localizedName + ")");
+
+        // every product must be reachable: play the tree from what the sectors give, buying and building only what is available
+        ObjectSet<UnlockableContent> got = new ObjectSet<>();
+        ObjectSet<Item> have = ObjectSet.with(Items.copper, Items.lead, Items.sand, Items.coal, Items.titanium, Items.scrap);
+        ObjectSet<Block> built = new ObjectSet<>();
+        got.add(IndustrialTechTree.root.content);
+        for(Item i : have) got.add(i);
+        boolean changed = true;
+        while(changed){
+            changed = false;
+            for(TechNode n : IndustrialTechTree.nodes){
+                if(got.contains(n.content) || (n.parent != null && !got.contains(n.parent.content))) continue;
+                if(Structs.contains(n.requirements, s -> !have.contains(s.item))) continue;
+                if(n.objectives.contains(o -> o instanceof Objectives.Research r ? !got.contains(r.content) : o instanceof Objectives.Produce p && !got.contains(p.content))) continue;
+                got.add(n.content);
+                changed = true;
+            }
+            for(Block b : content.blocks()){
+                if(built.contains(b) || !got.contains(b) || Structs.contains(b.requirements, s -> !have.contains(s.item))) continue;
+                built.add(b);
+                changed = true;
+            }
+            for(Block b : built){
+                if(b instanceof Assembler a){
+                    for(var r : a.recipes) if(got.contains(r.output.item) && !Structs.contains(r.inputs, s -> !have.contains(s.item)) && have.add(r.output.item)) changed = true;
+                }else if(b instanceof mindustry.world.blocks.production.GenericCrafter c && c.outputItem != null
+                    && !Structs.contains(c.consumers, k -> k instanceof mindustry.world.consumers.ConsumeItems ci && Structs.contains(ci.items, s -> !have.contains(s.item)))
+                    && have.add(c.outputItem.item)){
+                    got.add(c.outputItem.item);
+                    changed = true;
+                }
+            }
+        }
+        check(have.contains(gear) && have.contains(cable) && have.contains(circuit) && have.contains(beam), "all four products reachable without deadlock");
+        Seq<Block> stuck = Intermediates.costs.keys().toSeq().select(b -> IndustrialTechTree.byContent.containsKey(b) && !costs(b, Items.thorium) && !costs(b, Items.phaseFabric) && !costs(b, Items.plastanium) && !built.contains(b));
+        check(stuck.isEmpty(), "mid-game buildings reachable, stuck: " + stuck);
+        check(built.contains(Blocks.pneumaticDrill) && built.contains(Blocks.advancedLaunchPad), "pneumatic drill and launch pad still reachable");
+
+        // real production chain: cable assembler next to a circuit assembler
+        for(var c : new UnlockableContent[]{asm, gear, cable, circuit}) c.unlock();
+        var core = state.rules.defaultTeam.core();
+        Tile t = world.tile(core.tile.x + 8, core.tile.y);
+        for(int x = -2; x < 8; x++) for(int y = -2; y < 4; y++) world.tile(t.x + x, t.y + y).setBlock(Blocks.air);
+        var cables = place(t, cable);
+        var circuits = place(world.tile(t.x + 2, t.y), circuit);
+        check(cables.config() == cable && circuits.config() == circuit, "recipe chosen by configuration");
+        check(cables.acceptItem(core, Items.lead) && !cables.acceptItem(core, Items.silicon) && circuits.acceptItem(core, cable), "an assembler accepts only its recipe's inputs");
+        cables.updateProximity();
+        circuits.updateProximity();
+        cables.items.add(Items.copper, 10);
+        cables.items.add(Items.lead, 10);
+        circuits.items.add(Items.silicon, 5);
+        float delta = Time.delta;
+        Time.delta = 1f;
+        for(int i = 0; i < 1500; i++){
+            tick(cables, 1);
+            tick(circuits, 1);
+        }
+        Time.delta = delta;
+        check(circuits.items.get(circuit) == 5 && circuits.items.get(Items.silicon) == 0, "chain makes 5 circuits from 5 silicon (" + circuits.items.get(circuit) + ", cables left " + (cables.items.get(cable) + circuits.items.get(cable)) + ")");
+        check(cables.items.get(Items.copper) == 0 && cables.items.get(cable) + circuits.items.get(cable) == 10, "20 cables made, 10 used");
+
+        // recipe change and save
+        cables.configureAny(null);
+        check(cables.config() == cable, "clearing the selection keeps the recipe");
+        cables.configureAny(gear);
+        check(cables.config() == gear && !cables.acceptItem(core, Items.lead), "recipe can be changed");
+        arc.files.Fi file = Core.files.local("mitest-j3.msav");
+        core.items.add(gear, 42);
+        int gears = core.items.get(gear);
+        mindustry.io.SaveIO.save(file);
+        int cx = circuits.tile.x, cy = circuits.tile.y, gx = cables.tile.x, gy = cables.tile.y;
+        logic.reset();
+        try{
+            mindustry.io.SaveIO.load(file, world.makeSectorContext(ind.sectors.get(ind.startSector)));
+        }catch(Exception e){
+            throw new RuntimeException(e);
+        }
+        state.set(GameState.State.playing);
+        ResearchProfiles.sync();
+        check(world.build(cx, cy) instanceof Assembler.AssemblerBuild b && b.config() == circuit && b.items.get(circuit) == 5
+            && world.build(gx, gy) instanceof Assembler.AssemblerBuild g && g.config() == gear && state.rules.defaultTeam.core().items.get(gear) == gears, "recipes and stocks kept after save and reload");
+        check(Core.settings.getBool(gear.name + "-unlocked", false) == false, "product unlocks stay out of the native keys");
+
+        loadSector(Planets.serpulo.sectors.get(15));
+        check(costs(Blocks.pneumaticDrill, Items.copper) && Blocks.pneumaticDrill.buildTime == nativeTime && !gear.unlocked(), "classic costs and unlocks restored");
     }
 
     // --- J2.2: one destination per item ---
