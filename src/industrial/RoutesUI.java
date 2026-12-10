@@ -1,47 +1,23 @@
 package industrial;
 
 import arc.*;
-import arc.scene.ui.layout.*;
 import arc.struct.*;
-import arc.util.*;
 import mindustry.gen.*;
-import mindustry.type.*;
 import mindustry.ui.*;
 import mindustry.ui.dialogs.*;
-import mindustry.world.blocks.campaign.LaunchPad.*;
 
 import static mindustry.Vars.*;
 
-/** Adds a "destinations per item" button to the launch pad panel on the industrial planet. */
+/** Overview of the launch pads of the sector: what each one sends, how much and where. Opened from any pad. */
 public final class RoutesUI{
     private RoutesUI(){}
 
-    static final String buttonName = "industrial-routes";
     static BaseDialog dialog;
 
-    public static void init(){
-        if(headless) return;
-        Core.app.addListener(new arc.ApplicationListener(){
-            @Override
-            public void update(){
-                attach();
-            }
-        });
-    }
-
-    static void attach(){
-        if(control == null || control.input == null || !state.isCampaign() || state.getPlanet() != IndustrialMod.planet) return;
-        var config = control.input.config;
-        if(!config.isShown() || !(config.getSelected() instanceof LaunchPadBuild)) return;
-        Table table = Reflect.get(config, "table");
-        if(table == null || table.find(buttonName) != null) return;
-        table.button(Icon.list, Styles.cleari, RoutesUI::show).size(40f).name(buttonName).tooltip("@industrial.routes.title");
-        table.pack();
-    }
-
     public static void show(){
+        if(!ExportRoutes.active()) return;
         if(dialog == null){
-            dialog = new BaseDialog("@industrial.routes.title");
+            dialog = new BaseDialog("@industrial.pads.title");
             dialog.addCloseButton();
         }
         rebuild();
@@ -49,36 +25,23 @@ public final class RoutesUI{
     }
 
     static void rebuild(){
-        Sector from = state.rules.sector;
         dialog.cont.clear();
-        if(from == null) return;
-
-        Sector fallback = from.info.destination == from ? null : from.info.destination;
-        dialog.cont.add(Core.bundle.format("industrial.routes.default", fallback == null ? Core.bundle.get("sectors.nonelaunch") : fallback.name()))
-            .wrap().width(420f).padBottom(8f).row();
-
-        Seq<Item> items = new Seq<>();
-        var core = player.team().core();
-        for(Item item : content.items()){
-            boolean exported = from.info.export.containsKey(item) && from.info.export.get(item).mean > 0f;
-            if(ExportRoutes.routed(from, item) || exported || (core != null && core.items.has(item))) items.add(item);
-        }
+        if(!ExportRoutes.active()) return;
+        Seq<RoutedPad> pads = ExportRoutes.pads();
+        dialog.cont.add("@industrial.pads.hint").color(arc.graphics.Color.lightGray).wrap().width(420f).padBottom(8f).row();
 
         dialog.cont.pane(list -> {
-            for(Item item : items){
-                Sector dest = ExportRoutes.destination(from, item);
-                boolean own = ExportRoutes.routed(from, item);
-                list.image(item.uiIcon).size(32f).padRight(6f);
-                list.add(item.localizedName).left().width(130f);
-                list.add((own ? "[accent]" : "[lightgray]") + (dest == null || dest == from ? "-" : dest.name())).left().width(170f).wrap();
-                list.button(Icon.upOpen, Styles.cleari, () -> ui.planet.showSelect(from, other -> {
-                    if(other.planet == from.planet) ExportRoutes.set(from, item, other);
-                    rebuild();
-                })).size(40f);
+            for(RoutedPad pad : pads){
+                var item = pad.item();
+                if(item == null) list.image(Icon.none).size(32f).padRight(8f);
+                else list.image(item.uiIcon).size(32f).padRight(8f);
+                list.label(() -> Math.round(pad.rate() * 60f) + "[lightgray]/min[]").left().width(80f);
+                list.label(pad::destinationText).left().width(220f).wrap();
+                list.button(Icon.upOpen, Styles.cleari, () -> pad.chooseDestination(RoutesUI::rebuild)).size(44f);
                 list.button(Icon.cancel, Styles.cleari, () -> {
-                    ExportRoutes.set(from, item, null);
+                    pad.setDestination(null);
                     rebuild();
-                }).size(40f).disabled(b -> !own).row();
+                }).size(44f).disabled(b -> pad.destinationId() == -1).row();
             }
         }).growX();
     }

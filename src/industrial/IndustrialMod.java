@@ -23,7 +23,6 @@ public class IndustrialMod extends Mod{
         ResearchProfiles.init(planet);
         TutorialHints.init(planet);
         ExportRoutes.init(planet);
-        RoutesUI.init();
         SafeSaves.init(planet);
 
         Events.on(WorldLoadEvent.class, e -> {

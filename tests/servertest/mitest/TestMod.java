@@ -123,6 +123,7 @@ public class TestMod extends Mod{
         routes(ind);
         colonyStock(ind);
         intermediates(ind);
+        padRoutes(ind);
     }
 
     // --- bug: a colonised sector loses its core stock after save + reload ---
@@ -163,6 +164,128 @@ public class TestMod extends Mod{
         Events.fire(new EventType.SectorLaunchEvent(colony));
         check(!Core.settings.modified(), "settings flushed to disk right after a landing on the industrial planet");
         check(after != null && after.items.get(Items.copper) == 900 && after.items.get(Items.lead) == 600, "colony core keeps its stock after save and reload");
+    }
+
+    // --- J4.1: one destination per launch pad ---
+    RoutedPad placePad(Tile tile){
+        tile.setBlock(Blocks.advancedLaunchPad, state.rules.defaultTeam, 0, Blocks.advancedLaunchPad::newBuilding);
+        return (RoutedPad)tile.build;
+    }
+
+    void launch(RoutedPad pad, Item item, int ticks){
+        pad.items.add(item, 100);
+        for(int i = 0; i < ticks; i++){
+            pad.efficiency = 1f;
+            pad.updateTile();
+        }
+        // the payload counts the export when it leaves the map
+        mindustry.gen.Groups.draw.each(d -> d instanceof mindustry.gen.LaunchPayload, d -> ((mindustry.gen.LaunchPayload)d).remove());
+    }
+
+    void padRoutes(Planet ind){
+        Sector from = ind.sectors.get(ind.startSector);
+        Seq<Sector> others = ind.sectors.select(s -> s != from && !s.hasBase());
+        Sector a = others.get(0), b = others.get(1), c = others.get(2);
+        for(Sector s : Seq.with(a, b, c)){
+            if(s.save == null) s.save = fakeSlot();
+            s.info.hasCore = true;
+        }
+        Core.settings.remove(ExportRoutes.sharePrefix + from.id);
+        loadSector(from);
+        from.info.destination = null;
+        from.info.export.clear();
+        var core = state.rules.defaultTeam.core();
+        Tile t = world.tile(core.tile.x + 10, core.tile.y);
+        for(int x = -2; x < 14; x++) for(int y = -2; y < 4; y++) world.tile(t.x + x, t.y + y).setBlock(Blocks.air);
+        RoutedPad p1 = placePad(t), p2 = placePad(world.tile(t.x + 4, t.y)), p3 = placePad(world.tile(t.x + 8, t.y));
+        float delta = Time.delta;
+        Time.delta = 1f;
+
+        p3.efficiency = 1f;
+        launch(p3, Items.copper, 2000);
+        check(p3.items.get(Items.copper) == 100 && p3.destination() == null, "a pad without destination keeps its cargo");
+
+        p1.setDestination(a);
+        p2.setDestination(b);
+        p1.setFilter(Items.coal);
+        check(p1.acceptItem(core, Items.coal) && !p1.acceptItem(core, Items.lead) && p2.acceptItem(core, Items.lead), "a pad only takes its chosen item");
+        // p1 launches twice as often as p2
+        for(int i = 0; i < 3; i++){
+            launch(p1, Items.coal, 1800);
+            launch(p1, Items.coal, 1800);
+            launch(p2, Items.coal, 3600);
+        }
+        check(from.info.destination != null && p3.destination() == null && p3.items.get(Items.copper) == 100, "a pad without a choice does not follow the other pads");
+        check(p1.items.total() == 0 && p2.items.total() == 0 && from.info.export.get(Items.coal) != null && from.info.export.get(Items.coal).counter == 900, "launches counted as native exports (" + from.info.export + ")");
+        ExportRoutes.updateShares();
+        float sa = ExportRoutes.share(from, Items.coal, a), sb = ExportRoutes.share(from, Items.coal, b);
+        check(Math.abs(sa - 0.67f) < 0.02f && Math.abs(sb - 0.33f) < 0.02f, "same item split between two sectors (" + sa + ", " + sb + ")");
+        check(ExportRoutes.share(from, Items.coal, c) == 0f, "nothing for a third sector");
+
+        // received even when the sending sector is closed
+        from.info.export.get(Items.coal).mean = 3f;
+        if(from.save == null) from.save = fakeSlot();
+        float[] ra = ExportRoutes.importRates(ind, a, null), rb = ExportRoutes.importRates(ind, b, null);
+        check(Math.abs(ra[Items.coal.id] + rb[Items.coal.id] - 3f) < 0.01f && ra[Items.coal.id] > rb[Items.coal.id], "nothing lost or duplicated between destinations");
+        p2.setDestination(c);
+        check(ExportRoutes.share(from, Items.coal, b) == 0f && ExportRoutes.share(from, Items.coal, c) > 0.3f, "changing a destination applies at once");
+        p2.setDestination(null);
+        from.info.destination = b;
+        check(p2.destination() == b && ExportRoutes.share(from, Items.coal, b) > 0.3f, "a pad without its own choice follows the sector default");
+        p2.setDestination(c);
+
+        // changing the item gives the cargo back
+        int copper = core.items.get(Items.copper);
+        p3.setFilter(Items.lead);
+        check(p3.items.total() == 0 && core.items.get(Items.copper) >= Math.min(copper + 100, core.storageCapacity), "cargo returned to the core when the item changes");
+
+        // save and reload
+        arc.files.Fi file = Core.files.local("mitest-pads.msav");
+        mindustry.io.SaveIO.save(file);
+        int pos1 = p1.pos(), pos2 = p2.pos(), pos3 = p3.pos();
+        logic.reset();
+        try{
+            mindustry.io.SaveIO.load(file, world.makeSectorContext(from));
+        }catch(Exception e){
+            throw new RuntimeException(e);
+        }
+        state.set(GameState.State.playing);
+        ResearchProfiles.sync();
+        check(world.build(pos1) instanceof RoutedPad q1 && q1.destination() == a && q1.filter() == Items.coal
+            && world.build(pos2) instanceof RoutedPad q2 && q2.destination() == c && q2.filter() == null, "pad choices kept after save and reload");
+        ExportRoutes.updateShares();
+        check(Math.abs(ExportRoutes.share(from, Items.coal, a) - sa) < 0.02f, "split kept after reload");
+        String key = RoutedPad.prefix + from.id + "-" + pos3;
+        boolean stored = Core.settings.has(key);
+        world.tile(pos3).setBlock(Blocks.air);
+        check(stored && !Core.settings.has(key), "choice forgotten when the pad is removed");
+
+        // old route per item taken over by the pad
+        RoutedPad p4 = placePad(world.tile(pos3));
+        ExportRoutes.set(from, Items.titanium, c);
+        p4.items.add(Items.titanium, 5);
+        p4.updateTile();
+        check(p4.destinationId() == c.id, "previous per-item route taken over by the pad");
+        ExportRoutes.set(from, Items.titanium, null);
+        Core.settings.remove("industrial-filled-destination-" + from.id);
+
+        // classic pad: native behaviour
+        Sector classic = Planets.serpulo.sectors.get(15);
+        loadSector(classic);
+        Tile ct = world.tile(state.rules.defaultTeam.core().tile.x + 8, state.rules.defaultTeam.core().tile.y);
+        for(int x = -2; x < 4; x++) for(int y = -2; y < 4; y++) world.tile(ct.x + x, ct.y + y).setBlock(Blocks.air);
+        RoutedPad cp = placePad(ct);
+        cp.items.add(Items.copper, 100);
+        cp.liquids.add(Liquids.oil, 40f);
+        for(int i = 0; i < 1900; i++){
+            cp.efficiency = 1f;
+            cp.updateTile();
+        }
+        check(cp.items.total() == 0 && !Core.settings.has(RoutedPad.prefix + classic.id + "-" + cp.pos()), "classic pad launches natively, no industrial key");
+        Time.delta = delta;
+        from.info.export.clear();
+        from.info.destination = null;
+        for(Sector s : Seq.with(a, b, c)) s.info.hasCore = false;
     }
 
     // --- J3: intermediate products ---
