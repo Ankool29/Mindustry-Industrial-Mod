@@ -119,11 +119,160 @@ public class TestMod extends Mod{
         check(fresh.finishedRequirements[0].amount == 7, "industrial progress reloads after restart");
 
         regions(ind);
+        farRegions(ind);
         launchPads(ind);
         routes(ind);
         colonyStock(ind);
         intermediates(ind);
         padRoutes(ind);
+        iridium(ind);
+    }
+
+    // --- J6: regions by distance, old bases kept ---
+    void farRegions(Planet ind){
+        var far = SectorRegions.farDistance;
+        var deep = SectorRegions.craterDistance;
+        check(SectorRegions.distance(ind.sectors.get(ind.startSector)) == 0 && !ind.sectors.contains(s -> SectorRegions.distance(s) < 0)
+            && ind.sectors.get(ind.startSector).near().allMatch(s -> SectorRegions.distance(s) == 1), "every sector has a distance to the start");
+        ObjectIntMap<SectorRegions.Region> near = new ObjectIntMap<>(), middle = new ObjectIntMap<>(), end = new ObjectIntMap<>();
+        for(Sector s : ind.sectors){
+            int d = SectorRegions.distance(s);
+            (d < far ? near : d < deep ? middle : end).increment(SectorRegions.of(s));
+        }
+        Log.info("J6 near=@ middle=@ end=@", near, middle, end);
+        var R = SectorRegions.Region.class.getEnumConstants();
+        check(near.get(SectorRegions.Region.rift) == 0 && near.get(SectorRegions.Region.crater) == 0 && middle.get(SectorRegions.Region.crater) == 0, "no thorium before " + far + ", no iridium before " + deep);
+        check(middle.get(SectorRegions.Region.plains) + middle.get(SectorRegions.Region.coal) + end.get(SectorRegions.Region.plains) + end.get(SectorRegions.Region.coal) == 0, "no far plains or coal basin");
+        check(ind.sectors.contains(s -> SectorRegions.distance(s) <= far + 1 && SectorRegions.of(s) == SectorRegions.Region.rift)
+            && ind.sectors.contains(s -> SectorRegions.distance(s) <= deep + 1 && SectorRegions.of(s) == SectorRegions.Region.crater), "a rift and a crater close to their limit");
+
+        // what the maps really give: every crater, and some sectors of each far region
+        Seq<Sector> craters = ind.sectors.select(s -> SectorRegions.of(s) == SectorRegions.Region.crater);
+        Seq<Sector> sample = new Seq<>(craters);
+        for(var r : R) if(r != SectorRegions.Region.crater){
+            Seq<Sector> all = ind.sectors.select(s -> SectorRegions.distance(s) >= far && SectorRegions.of(s) == r);
+            for(int i = 0; i < Math.min(4, all.size); i++) sample.add(all.get(i * all.size / 4));
+        }
+        int least = Integer.MAX_VALUE, most = 0;
+        String leaks = "", empty = "";
+        for(Sector s : sample){
+            loadSector(s);
+            int ore = 0;
+            for(Tile t : world.tiles){
+                if(t.block() == Blocks.air && t.overlay() == Iridium.ore) ore++;
+                Item drop = t.drop();
+                if(drop == Items.copper || drop == Items.lead || drop == Items.sand || drop == Items.coal){
+                    leaks += " " + s.name() + ":" + drop + "(" + t.floor() + "/" + t.overlay() + ")";
+                    break;
+                }
+            }
+            if(SectorRegions.of(s) == SectorRegions.Region.crater){
+                least = Math.min(least, ore);
+                most = Math.max(most, ore);
+                if(ore < 60) empty += " " + s.id + "=" + ore;
+            }
+        }
+        check(leaks.isEmpty(), "far maps have no copper, lead, sand or coal (" + sample.size + " maps)" + leaks);
+        check(empty.isEmpty(), craters.size + " craters all have iridium (" + least + " to " + most + " ores)" + empty);
+
+        // loading a map founds a core: forget these
+        for(Sector s : sample) s.info.hasCore = false;
+
+        // update of an existing game: bases keep their old region, the rest follows the new rule
+        Sector base = ind.sectors.find(s -> SectorRegions.distance(s) >= deep && SectorRegions.of(s) == SectorRegions.Region.crater);
+        Sector other = ind.sectors.find(s -> s != base && SectorRegions.of(s) == SectorRegions.Region.crater);
+        Sector named = ind.sectors.find(s -> s != base && s != other && SectorRegions.of(s) == SectorRegions.Region.crater);
+        Core.settings.remove(SectorRegions.keptKey);
+        base.info.hasCore = true;
+        named.info.name = "Plaines du nord";
+        SectorRegions.keepOldRegions(ind);
+        var old = SectorRegions.of(base);
+        check((old == SectorRegions.Region.plains || old == SectorRegions.Region.coal) && base.info.name.equals(old.label + " " + base.id), "existing base keeps its old region (" + base.info.name + ")");
+        check(SectorRegions.of(other) == SectorRegions.Region.crater && other.info.name.startsWith(SectorRegions.Region.crater.label), "free sectors follow the new rule (" + other.info.name + ")");
+        check(named.info.name.equals("Plaines du nord"), "a name chosen by the player is kept");
+        loadSector(base);
+        boolean oldOres = true;
+        for(Tile t : world.tiles) if(SectorRegions.allOres.contains(t.overlay()) && !old.ores.contains(t.overlay()) || t.overlay() == Iridium.ore) oldOres = false;
+        check(oldOres, "existing base keeps its ores if its map is generated again");
+        // a base founded after the update must not be taken for an old one
+        other.info.hasCore = true;
+        SectorRegions.keepOldRegions(ind);
+        check(SectorRegions.of(other) == SectorRegions.Region.crater && SectorRegions.of(base) == old, "recorded once, and read back after a restart");
+
+        base.info.hasCore = other.info.hasCore = false;
+        named.info.name = null;
+        Core.settings.remove(SectorRegions.keptKey);
+        SectorRegions.keepOldRegions(ind);
+        loadSector(ind.sectors.get(ind.startSector));
+    }
+
+    // --- J6: the iridium drill ---
+    void iridium(Planet ind){
+        loadSector(Planets.serpulo.sectors.get(15));
+        check(!Iridium.drill.isOnPlanet(Planets.serpulo) && !Iridium.item.isOnPlanet(Planets.serpulo) && Iridium.drill.techNode == null, "iridium absent from classic Serpulo");
+        loadSector(ind.sectors.get(ind.startSector));
+        check(Iridium.drill.isOnPlanet(ind) && !state.rules.isBanned(Iridium.drill) && !Iridium.item.localizedName.contains("mindustry-industrial") && !Iridium.drill.localizedName.contains("mindustry-industrial"), "iridium drill available and named (" + Iridium.drill.localizedName + ")");
+
+        var core = state.rules.defaultTeam.core();
+        Tile t = world.tile(core.tile.x + 10, core.tile.y);
+        for(int x = -2; x < 4; x++) for(int y = -2; y < 4; y++){
+            Tile o = world.tile(t.x + x, t.y + y);
+            o.setBlock(Blocks.air);
+            o.setFloor(Blocks.stone.asFloor());
+            o.setOverlay(Blocks.oreCopper);
+        }
+        check(!Iridium.drill.canPlaceOn(t, state.rules.defaultTeam, 0), "iridium drill refuses other ores");
+        for(int x = -1; x < 2; x++) for(int y = -1; y < 2; y++) world.tile(t.x + x, t.y + y).setOverlay(Iridium.ore);
+        check(Iridium.drill.canPlaceOn(t, state.rules.defaultTeam, 0) && !((mindustry.world.blocks.production.Drill)Blocks.blastDrill).canMine(t) && !((mindustry.world.blocks.production.Drill)Blocks.laserDrill).canMine(t), "only the iridium drill can mine iridium");
+
+        t.setBlock(Iridium.drill, state.rules.defaultTeam, 0, Iridium.drill::newBuilding);
+        var b = (WearDrill.WearDrillBuild)t.build;
+        Item motor = Intermediates.motor, alloy = Intermediates.hardAlloy, ore = Iridium.item;
+        check(b.acceptItem(core, motor) && b.acceptItem(core, alloy) && !b.acceptItem(core, Items.copper), "drill accepts motors and hard alloy only");
+        float delta = Time.delta;
+        Time.delta = 1f;
+        b.updateProximity();
+        b.power.status = 1f;
+        tick(b, 3000);
+        check(b.items.get(ore) == 0, "no iridium without tools");
+        b.items.add(motor, 2);
+        b.items.add(alloy, 4);
+        int mined = 0, at12 = -1, minute = 0;
+        for(int i = 0; i < 9000; i++){
+            b.power.status = 1f;
+            b.update();
+            int got = b.items.get(ore);
+            if(got > 0){
+                b.items.remove(ore, got);
+                mined += got;
+                if(mined == 12) at12 = b.items.get(motor) * 10 + b.items.get(alloy);
+            }
+            if(i == 3599) minute = mined;
+        }
+        check(at12 == 12 && mined == 24 && b.items.get(motor) == 0 && b.items.get(alloy) == 0, "1 motor and 2 hard alloys for 12 ores, then it stops (" + mined + ", " + at12 + ")");
+        check(minute >= 18 && minute <= 26, "iridium per minute: " + minute);
+
+        // full of ore: stops, and never gives its tools away
+        b.items.add(motor, 5);
+        b.items.add(alloy, 10);
+        t.nearby(2, 0).setBlock(Blocks.conveyor, state.rules.defaultTeam, 0);
+        var belt = t.nearby(2, 0).build;
+        boolean leaked = false, delivered = false;
+        for(int i = 0; i < 4000; i++){
+            b.power.status = 1f;
+            b.update();
+            leaked |= belt.items.has(motor) || belt.items.has(alloy);
+            delivered |= belt.items.has(ore);
+        }
+        check(delivered && !leaked && b.items.get(ore) == Iridium.drill.itemCapacity, "ore sent to the conveyor, tools kept, stops when full");
+
+        int wear = b.mined;
+        var bytes = new java.io.ByteArrayOutputStream();
+        b.write(new arc.util.io.Writes(new java.io.DataOutputStream(bytes)));
+        var copy = (WearDrill.WearDrillBuild)Iridium.drill.newBuilding();
+        copy.read(new arc.util.io.Reads(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()))), b.version());
+        check(wear > 0 && copy.mined == wear, "tool wear saved (" + wear + ")");
+        Time.delta = delta;
     }
 
     // --- bug: a colonised sector loses its core stock after save + reload ---
@@ -363,7 +512,7 @@ public class TestMod extends Mod{
         check(asm.isOnPlanet(ind) && asm.isVisible() && !state.rules.isBanned(asm) && !state.rules.isBanned(Intermediates.beamPress), "assembler and beam press available on the industrial planet");
         check(!gear.localizedName.contains("mindustry-industrial") && !asm.localizedName.contains("mindustry-industrial"), "names translated (" + gear.localizedName + ", " + asm.localizedName + ")");
 
-        // every product must be reachable: play the tree from what the sectors give, buying and building only what is available
+        // every product must be reachable: play the tree from what the near sectors give (thorium and iridium need their drill), buying and building only what is available
         ObjectSet<UnlockableContent> got = new ObjectSet<>();
         ObjectSet<Item> have = ObjectSet.with(Items.copper, Items.lead, Items.sand, Items.coal, Items.titanium, Items.scrap);
         ObjectSet<Block> built = new ObjectSet<>();
@@ -384,6 +533,15 @@ public class TestMod extends Mod{
                 built.add(b);
                 changed = true;
             }
+            for(var rare : new Object[][]{{Blocks.laserDrill, Items.thorium}, {Iridium.drill, Iridium.item}}){
+                Block drill = (Block)rare[0];
+                Item ore = (Item)rare[1];
+                boolean fed = drill != Iridium.drill || (have.contains(Intermediates.motor) && have.contains(Intermediates.hardAlloy));
+                if(built.contains(drill) && fed && have.add(ore)){
+                    got.add(ore);
+                    changed = true;
+                }
+            }
             for(Block b : built){
                 if(b instanceof Assembler a){
                     for(var r : a.recipes) if(got.contains(r.output.item) && !Structs.contains(r.inputs, s -> !have.contains(s.item)) && have.add(r.output.item)) changed = true;
@@ -400,6 +558,7 @@ public class TestMod extends Mod{
         check(have.contains(gear) && have.contains(cable) && have.contains(circuit) && have.contains(beam), "all four products reachable without deadlock");
         check(have.contains(Intermediates.hardAlloy) && have.contains(Intermediates.motor) && have.contains(Intermediates.advancedCircuit)
             && built.contains(Intermediates.recycler) && built.contains(Intermediates.purifier), "second tier reachable without deadlock");
+        check(have.contains(Items.thorium) && have.contains(Iridium.item) && got.contains(Iridium.drill), "thorium then iridium reachable without deadlock");
         Seq<Block> stuck = Intermediates.costs.keys().toSeq().select(b -> IndustrialTechTree.byContent.containsKey(b) && !costs(b, Items.thorium) && !costs(b, Items.phaseFabric) && !costs(b, Items.plastanium) && !built.contains(b));
         check(stuck.isEmpty(), "mid-game buildings reachable, stuck: " + stuck);
         check(built.contains(Blocks.pneumaticDrill) && built.contains(Blocks.advancedLaunchPad), "pneumatic drill and launch pad still reachable");
@@ -585,7 +744,7 @@ public class TestMod extends Mod{
             Sector s = r == SectorRegions.Region.plains ? ind.sectors.get(ind.startSector) : ind.sectors.find(x -> SectorRegions.of(x) == r && x.id != ind.startSector);
             loadSector(s);
             ObjectSet<Block> ores = new ObjectSet<>();
-            for(Tile t : world.tiles) if(SectorRegions.allOres.contains(t.overlay())) ores.add(t.overlay());
+            for(Tile t : world.tiles) if(SectorRegions.allOres.contains(t.overlay()) || t.overlay() == Iridium.ore) ores.add(t.overlay());
             Seq<Item> items = s.info.resources.select(c -> c instanceof Item i && pool.contains(i)).map(c -> (Item)c);
             boolean allowed = ores.toSeq().allMatch(r.ores::contains);
             boolean complete = r.ores.allMatch(ores::contains);
