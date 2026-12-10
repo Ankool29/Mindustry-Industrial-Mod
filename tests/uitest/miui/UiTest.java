@@ -92,8 +92,30 @@ public class UiTest extends Mod{
                 var core = player.team().core();
                 Log.info("UIMARK colony back sector=@ copper=@ lead=@", state.rules.sector, core == null ? -1 : core.items.get(Items.copper), core == null ? -1 : core.items.get(Items.lead));
             });
-            step(96, "DONE", () -> Log.info("UIMARK profile=@", ResearchProfiles.industrialActive()));
-            Time.runTask(100f * 60f, () -> Core.app.exit());
+            step(95, "ASSEMBLER", () -> {
+                for(var c : new mindustry.ctype.UnlockableContent[]{Intermediates.assembler, Intermediates.gear, Intermediates.cable, Intermediates.circuit, Intermediates.beamPress, Intermediates.titaniumBeam, Blocks.mechanicalDrill, Blocks.graphitePress, Blocks.pneumaticDrill}) c.unlock();
+                var core = player.team().core();
+                for(Item i : new Item[]{Intermediates.gear, Intermediates.cable, Intermediates.circuit, Intermediates.titaniumBeam}) core.items.add(i, 40);
+                Item[] out = {Intermediates.gear, Intermediates.cable, Intermediates.circuit};
+                for(int i = 0; i < 3; i++){
+                    var tile = world.tile(core.tile.x - 3 + i * 3, core.tile.y + 5);
+                    tile.setNet(Intermediates.assembler, player.team(), 0);
+                    tile.build.configureAny(out[i]);
+                }
+                world.tile(core.tile.x + 6, core.tile.y + 5).setNet(Intermediates.beamPress, player.team(), 0);
+                control.input.block = Blocks.pneumaticDrill;
+                control.input.config.showConfig(world.build(core.tile.x, core.tile.y + 5));
+            });
+            step(101, "ASSEMBLER_RESEARCH", () -> {
+                control.input.config.hideConfig();
+                ui.research.show();
+            });
+            step(107, "ASSEMBLER_INFO", () -> {
+                ui.research.hide();
+                ui.content.show(Intermediates.assembler);
+            });
+            step(113, "DONE", () -> Log.info("UIMARK profile=@", ResearchProfiles.industrialActive()));
+            Time.runTask(117f * 60f, () -> Core.app.exit());
         });
     }
 

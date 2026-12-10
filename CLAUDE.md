@@ -11,6 +11,7 @@ Répondre en français, court.
 - `CivilianFilter.java` — ce qui est civil / militaire.
 - `IndustrialTechTree.java` — arbre miroir de Serpulo, nœuds détachés, progression sous `industrial-req-*`.
 - `ResearchProfiles.java` — bascule profil classique ↔ industriel (cœur de la séparation).
+- `Intermediates.java` — J3 : produits, assembleur, presse, coûts industriels des bâtiments (table `costs`). `Assembler.java` — usine à recette au choix.
 - `tests/servertest/` — 34 vérifications sur serveur sans affichage. `tests/uitest/` — pilote du client pour captures.
 
 ## Commandes (préférer ces scripts à l'exploration)

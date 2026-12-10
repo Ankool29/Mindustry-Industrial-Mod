@@ -41,11 +41,19 @@ public final class IndustrialTechTree{
             mirror(child, root);
         }
 
+        Seq<TechNode> added = intermediates();
+
         TechTree.all.clear();
         TechTree.all.addAll(allBefore);
         for(UnlockableContent content : pointers.keys()){
             content.techNode = pointers.get(content);
             content.techNodes.remove(byContent.get(content));
+        }
+
+        //mod content belongs to no tree in the classic profile
+        for(TechNode node : added){
+            node.content.techNode = null;
+            node.content.techNodes.remove(node);
         }
 
         //J2: launch pads researched with what the plains and coal basins produce
@@ -78,6 +86,37 @@ public final class IndustrialTechTree{
         for(TechNode child : original.children){
             mirror(child, next);
         }
+    }
+
+    /** J3: nodes of the intermediate products, required by the buildings that cost them. */
+    private static Seq<TechNode> intermediates(){
+        Seq<TechNode> added = new Seq<>();
+        TechNode assembler = add(added, byContent.get(Blocks.mechanicalDrill), Intermediates.assembler, ItemStack.with(Items.copper, 200, Items.lead, 120));
+        //no cost: both recipes come with the assembler
+        add(added, assembler, Intermediates.gear);
+        TechNode cable = add(added, assembler, Intermediates.cable);
+        add(added, cable, Intermediates.circuit, ItemStack.with(Items.silicon, 50, Intermediates.cable, 100));
+        TechNode press = add(added, assembler, Intermediates.beamPress, ItemStack.with(Items.titanium, 100, Items.graphite, 100, Intermediates.gear, 100));
+        add(added, press, Intermediates.titaniumBeam);
+
+        for(var entry : Intermediates.costs){
+            TechNode node = byContent.get(entry.key);
+            if(node == null) continue;
+            for(ItemStack stack : entry.value){
+                if(Intermediates.is(stack.item)) node.objectives.add(new Research(stack.item));
+            }
+        }
+        return added;
+    }
+
+    private static TechNode add(Seq<TechNode> added, TechNode parent, UnlockableContent content, ItemStack... cost){
+        TechNode node = new IndustrialNode(parent, content, cost);
+        for(ItemStack stack : cost){
+            if(!node.objectives.contains(o -> o instanceof Research r && r.content == stack.item)) node.objectives.add(new Research(stack.item));
+        }
+        register(node);
+        added.add(node);
+        return node;
     }
 
     private static void setResearch(UnlockableContent content, ItemStack[] cost){
