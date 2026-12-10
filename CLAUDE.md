@@ -11,7 +11,7 @@ Répondre en français, court.
 - `CivilianFilter.java` — ce qui est civil / militaire.
 - `IndustrialTechTree.java` — arbre miroir de Serpulo, nœuds détachés, progression sous `industrial-req-*`.
 - `ResearchProfiles.java` — bascule profil classique ↔ industriel (cœur de la séparation).
-- `Intermediates.java` — J3 : produits, assembleur, presse, coûts industriels des bâtiments (table `costs`). `Assembler.java` — usine à recette au choix.
+- `Intermediates.java` — J3 et J5 : produits des paliers 1 et 2, leurs usines, déchets (résidus, eau sale), coûts industriels des bâtiments (table `costs`). `Assembler.java` — usine à recette au choix.
 - `RoutedPad.java` — J4.1 : rampe avec matériau et destination propres (clés `industrial-pad-*`). `ExportRoutes.java` — répartition des arrivées (`industrial-share-*`). `RoutesUI.java` — liste des rampes.
 - `LogisticsNetwork.java` — J4.2 : instantané des liaisons entre secteurs (calcul, placement, alertes ; clés `industrial-landing-*`). `LogisticsMap.java` — carte logistique (dessin, gestes, panneau).
 - `tests/servertest/` — 34 vérifications sur serveur sans affichage. `tests/uitest/` — pilote du client pour captures.

@@ -9,6 +9,7 @@ import mindustry.content.*;
 import mindustry.game.EventType.*;
 import mindustry.mod.*;
 import mindustry.type.*;
+import mindustry.world.*;
 
 import static mindustry.Vars.*;
 
@@ -126,7 +127,12 @@ public class UiTest extends Mod{
                     tile.build.configureAny(out[i]);
                 }
                 world.tile(core.tile.x + 6, core.tile.y + 5).setNet(Intermediates.beamPress, player.team(), 0);
-                control.input.block = Blocks.pneumaticDrill;
+                for(var c : new mindustry.ctype.UnlockableContent[]{Intermediates.alloyFurnace, Intermediates.etcher, Intermediates.recycler, Intermediates.purifier, Intermediates.hardAlloy, Intermediates.motor, Intermediates.advancedCircuit, Intermediates.residue, Intermediates.dirtyWater}) c.unlock();
+                Block[] tier2 = {Intermediates.alloyFurnace, Intermediates.etcher, Intermediates.purifier, Intermediates.recycler};
+                for(int i = 0; i < 4; i++) world.tile(core.tile.x - 5 + i * 4, core.tile.y - 5).setNet(tier2[i], player.team(), 0);
+                world.build(core.tile.x + 3, core.tile.y - 5).liquids.add(Intermediates.dirtyWater, 30f);
+                for(Item i : new Item[]{Intermediates.hardAlloy, Intermediates.motor, Intermediates.advancedCircuit, Intermediates.residue}) core.items.add(i, 40);
+                control.input.block = Blocks.blastDrill;
                 control.input.config.showConfig(world.build(core.tile.x, core.tile.y + 5));
             });
             step(101, "ASSEMBLER_RESEARCH", () -> {
@@ -135,7 +141,7 @@ public class UiTest extends Mod{
             });
             step(107, "ASSEMBLER_INFO", () -> {
                 ui.research.hide();
-                ui.content.show(Intermediates.assembler);
+                ui.content.show(Intermediates.etcher);
             });
             step(113, "MAP_PLANET", () -> {
                 ui.content.hide();

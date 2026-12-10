@@ -387,15 +387,19 @@ public class TestMod extends Mod{
             for(Block b : built){
                 if(b instanceof Assembler a){
                     for(var r : a.recipes) if(got.contains(r.output.item) && !Structs.contains(r.inputs, s -> !have.contains(s.item)) && have.add(r.output.item)) changed = true;
-                }else if(b instanceof mindustry.world.blocks.production.GenericCrafter c && c.outputItem != null
+                }else if(b instanceof mindustry.world.blocks.production.GenericCrafter c && c.outputItems != null
                     && !Structs.contains(c.consumers, k -> k instanceof mindustry.world.consumers.ConsumeItems ci && Structs.contains(ci.items, s -> !have.contains(s.item)))
-                    && have.add(c.outputItem.item)){
-                    got.add(c.outputItem.item);
-                    changed = true;
+){
+                    for(ItemStack out : c.outputItems) if(have.add(out.item)){
+                        got.add(out.item);
+                        changed = true;
+                    }
                 }
             }
         }
         check(have.contains(gear) && have.contains(cable) && have.contains(circuit) && have.contains(beam), "all four products reachable without deadlock");
+        check(have.contains(Intermediates.hardAlloy) && have.contains(Intermediates.motor) && have.contains(Intermediates.advancedCircuit)
+            && built.contains(Intermediates.recycler) && built.contains(Intermediates.purifier), "second tier reachable without deadlock");
         Seq<Block> stuck = Intermediates.costs.keys().toSeq().select(b -> IndustrialTechTree.byContent.containsKey(b) && !costs(b, Items.thorium) && !costs(b, Items.phaseFabric) && !costs(b, Items.plastanium) && !built.contains(b));
         check(stuck.isEmpty(), "mid-game buildings reachable, stuck: " + stuck);
         check(built.contains(Blocks.pneumaticDrill) && built.contains(Blocks.advancedLaunchPad), "pneumatic drill and launch pad still reachable");
@@ -423,6 +427,39 @@ public class TestMod extends Mod{
         Time.delta = delta;
         check(circuits.items.get(circuit) == 5 && circuits.items.get(Items.silicon) == 0, "chain makes 5 circuits from 5 silicon (" + circuits.items.get(circuit) + ", cables left " + (cables.items.get(cable) + circuits.items.get(cable)) + ")");
         check(cables.items.get(Items.copper) == 0 && cables.items.get(cable) + circuits.items.get(cable) == 10, "20 cables made, 10 used");
+
+        // --- J5: by-products block the factory until they are taken away ---
+        check(!Intermediates.dirtyWater.localizedName.contains("mindustry-industrial") && !state.rules.isBanned(Blocks.incinerator), "by-products named and incinerator available");
+        Tile ft = world.tile(t.x + 6, t.y + 1);
+        ft.setBlock(Intermediates.alloyFurnace, state.rules.defaultTeam, 0, Intermediates.alloyFurnace::newBuilding);
+        var furnace = ft.build;
+        Time.delta = 1f;
+        for(int i = 0; i < 12000; i++){
+            for(ItemStack in : ItemStack.with(Items.copper, 2, Items.titanium, 2, Items.coal, 1)) furnace.items.set(in.item, 10);
+            furnace.items.set(Intermediates.hardAlloy, 0);
+            furnace.efficiency = furnace.optionalEfficiency = 1f;
+            furnace.updateTile();
+            if(!furnace.shouldConsume()) break;
+        }
+        check(furnace.items.get(Intermediates.residue) == 20 && !furnace.shouldConsume(), "furnace stops when full of residue (" + furnace.items.get(Intermediates.residue) + ")");
+        furnace.items.set(Intermediates.residue, 0);
+        check(furnace.shouldConsume(), "furnace restarts once residue is removed");
+        ft.setBlock(Intermediates.etcher, state.rules.defaultTeam, 0, Intermediates.etcher::newBuilding);
+        var etcher = ft.build;
+        check(etcher.shouldConsume(), "etcher ready when empty");
+        etcher.liquids.add(Intermediates.dirtyWater, Intermediates.etcher.liquidCapacity);
+        check(!etcher.shouldConsume(), "etcher stops when full of dirty water");
+        ft.setBlock(Intermediates.purifier, state.rules.defaultTeam, 0, Intermediates.purifier::newBuilding);
+        var purifier = ft.build;
+        check(purifier.acceptLiquid(etcher, Intermediates.dirtyWater) && !purifier.acceptLiquid(etcher, Liquids.water), "purifier only takes dirty water");
+        for(int i = 0; i < 601; i++){
+            purifier.efficiency = purifier.optionalEfficiency = 1f;
+            purifier.liquids.set(Liquids.water, 0f);
+            purifier.updateTile();
+        }
+        check(purifier.items.get(Intermediates.residue) == 1 && purifier.liquids.get(Liquids.water) > 0f, "purifier gives water and residue");
+        ft.setBlock(Blocks.air);
+        Time.delta = delta;
 
         // recipe change and save
         cables.configureAny(null);
