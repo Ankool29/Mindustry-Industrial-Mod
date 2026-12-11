@@ -383,6 +383,22 @@ public class TestMod extends Mod{
         check(p2.destination() == b && ExportRoutes.share(from, Items.coal, b) > 0.3f, "a pad without its own choice follows the sector default");
         p2.setDestination(c);
 
+        // bug: coal, then graphite, then coal again with the same pad: no graphite must keep arriving
+        p1.setFilter(Items.graphite);
+        launch(p1, Items.graphite, 1800);
+        ExportRoutes.updateShares();
+        p1.setFilter(Items.coal);
+        launch(p1, Items.coal, 1800);
+        // the sector is closed right away: the native graphite statistic stays frozen
+        from.info.export.get(Items.graphite, mindustry.game.SectorInfo.ExportStat::new).mean = 2f;
+        // as in the game: the sector's own destination is the pad's one
+        Sector before = from.info.destination;
+        from.info.destination = a;
+        check(ExportRoutes.share(from, Items.graphite, a) == 0f && ExportRoutes.importRates(ind, a, null)[Items.graphite.id] == 0f, "an item the pad no longer sends stops arriving");
+        ExportRoutes.updateShares();
+        check(!from.info.export.containsKey(Items.graphite) && from.info.export.containsKey(Items.coal), "its statistic is forgotten, coal kept");
+        from.info.destination = before;
+
         // changing the item gives the cargo back
         int copper = core.items.get(Items.copper);
         p3.setFilter(Items.lead);
