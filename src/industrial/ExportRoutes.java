@@ -87,7 +87,17 @@ public final class ExportRoutes{
     public static void updateShares(){
         if(!active()) return;
         ObjectMap<Item, IntFloatMap> sent = new ObjectMap<>();
-        for(RoutedPad p : pads()){
+        ObjectSet<Item> used = new ObjectSet<>();
+        Seq<RoutedPad> pads = pads();
+        for(RoutedPad p : pads){
+            if(p.item() != null) used.add(p.item());
+        }
+        //an item no pad sends any more must not keep arriving: its native statistic decays slowly, and freezes once the sector is closed
+        if(!pads.isEmpty()){
+            Seq<Item> stale = state.rules.sector.info.export.keys().toSeq().select(i -> !used.contains(i));
+            for(Item item : stale) state.rules.sector.info.export.remove(item);
+        }
+        for(RoutedPad p : pads){
             if(p.sentItem() != null && p.rate() > 0f) sent.get(p.sentItem(), IntFloatMap::new).increment(p.destinationId(), 0f, p.rate());
         }
         StringBuilder text = new StringBuilder();
@@ -133,7 +143,8 @@ public final class ExportRoutes{
         Shares shares = cache.get(from.id);
         if(shares == null || !shares.text.equals(text)) cache.put(from.id, shares = new Shares(text));
         IntFloatMap split = shares.byItem.get(item.name);
-        if(split == null) return destination(from, item) == to ? 1f : 0f;
+        //the pads of this sector are known and none sends this item: it is only a leftover statistic
+        if(split == null) return shares.byItem.isEmpty() && destination(from, item) == to ? 1f : 0f;
         float result = split.get(to.id, 0f);
         if(from.info.destination == to) result += split.get(-1, 0f);
         return result;
