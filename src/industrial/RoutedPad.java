@@ -128,6 +128,15 @@ public class RoutedPad extends LaunchPad.LaunchPadBuild{
         return super.acceptItem(source, item) && (!ExportRoutes.active() || filter() == null || filter == item);
     }
 
+    /**
+     * Natively a pad waiting for a full load has no efficiency, and when the sector is saved with every pad in that state,
+     * the game clears all its exports: the receivers get nothing until the player comes back. A powered pad counts as active.
+     */
+    @Override
+    public boolean shouldConsume(){
+        return ExportRoutes.active() && team == state.rules.defaultTeam ? enabled : super.shouldConsume();
+    }
+
     @Override
     public void updateTile(){
         if(!ExportRoutes.active() || team != state.rules.defaultTeam){
