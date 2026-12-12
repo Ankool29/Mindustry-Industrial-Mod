@@ -399,6 +399,21 @@ public class TestMod extends Mod{
         check(!from.info.export.containsKey(Items.graphite) && from.info.export.containsKey(Items.coal), "its statistic is forgotten, coal kept");
         from.info.destination = before;
 
+        // bug: leaving the sector while every pad waits for a full load cleared all its exports
+        for(RoutedPad p : Seq.with(p1, p2, p3)){
+            p.launchCounter = Blocks.advancedLaunchPad instanceof mindustry.world.blocks.campaign.LaunchPad lp ? lp.launchTime * 2f : 9999f;
+            p.power.status = 1f;
+            p.updateConsumption();
+        }
+        check(p1.efficiency > 0f && p2.efficiency > 0f, "a powered pad waiting for its load stays active");
+        from.info.prepare(from);
+        check(from.info.export.containsKey(Items.coal), "exports kept when the sector is saved while the pads are loading");
+        p1.power.status = 0f;
+        p2.power.status = 0f;
+        p3.power.status = 0f;
+        for(RoutedPad p : Seq.with(p1, p2, p3)) p.updateConsumption();
+        check(p1.efficiency == 0f, "an unpowered pad is still inactive");
+
         // changing the item gives the cargo back
         int copper = core.items.get(Items.copper);
         p3.setFilter(Items.lead);
