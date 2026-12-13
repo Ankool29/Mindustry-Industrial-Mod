@@ -91,7 +91,7 @@ public class Assembler extends GenericCrafter{
     public class AssemblerBuild extends GenericCrafterBuild{
         public @Nullable Recipe recipe;
 
-        void setRecipe(@Nullable Recipe next){
+        public void setRecipe(@Nullable Recipe next){
             if(next == null || next == recipe) return;
             recipe = next;
             progress = 0f;

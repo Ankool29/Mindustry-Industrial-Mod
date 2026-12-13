@@ -110,6 +110,12 @@ public final class IndustrialTechTree{
         TechNode dirtyWater = add(added, etcher, Intermediates.dirtyWater);
         add(added, dirtyWater, Intermediates.purifier, ItemStack.with(Intermediates.gear, 100, Items.metaglass, 80));
 
+        //construction kits: researching one makes the buildings of its tier cost it, outside the start sector
+        TechNode workshop = add(added, byContent.get(Intermediates.assembler), Kits.workshop, ItemStack.with(Intermediates.gear, 60, Intermediates.cable, 60, Items.copper, 200));
+        TechNode kit1 = add(added, workshop, Kits.kits[0], ItemStack.with(Items.copper, 500, Items.lead, 500, Items.graphite, 200));
+        TechNode kit2 = add(added, kit1, Kits.kits[1], ItemStack.with(Intermediates.gear, 300, Intermediates.circuit, 150, Intermediates.titaniumBeam, 100));
+        add(added, kit2, Kits.kits[2], ItemStack.with(Intermediates.motor, 100, Intermediates.hardAlloy, 150, Intermediates.advancedCircuit, 80));
+
         //J6: the drill comes first, iridium is discovered by mining it
         add(added, byContent.get(Blocks.laserDrill), Iridium.drill, ItemStack.with(Intermediates.motor, 100, Intermediates.hardAlloy, 150, Intermediates.advancedCircuit, 50, Items.thorium, 200));
         add(added, byContent.get(Items.thorium), Iridium.item).objectives.add(new Produce(Iridium.item));
