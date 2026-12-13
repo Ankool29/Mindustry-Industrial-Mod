@@ -176,6 +176,27 @@ public class TestMod extends Mod{
         check(leaks.isEmpty(), "far maps have no copper, lead, sand or coal (" + sample.size + " maps)" + leaks);
         check(empty.isEmpty(), craters.size + " craters all have iridium (" + least + " to " + most + " ores)" + empty);
 
+        // the first sectors always have a little copper and lead near the core
+        String missing = "";
+        int rescued = 0;
+        for(Sector s : ind.sectors){
+            int d = SectorRegions.distance(s);
+            if(d < 1 || d > SectorRegions.rescueDistance) continue;
+            loadSector(s);
+            var c = state.rules.defaultTeam.core();
+            int copper = 0, lead = 0;
+            for(Tile t : world.tiles){
+                if(c == null || !t.within(c, 20 * 8f) || t.block() != Blocks.air) continue;
+                if(t.drop() == Items.copper) copper++;
+                if(t.drop() == Items.lead) lead++;
+            }
+            if(copper < 5 || lead < 5) missing += " " + s.id + "(" + SectorRegions.of(s) + " cu=" + copper + " pb=" + lead + ")";
+            if(!SectorRegions.of(s).ores.contains(Blocks.oreCopper)) rescued++;
+            s.info.hasCore = false;
+        }
+        check(missing.isEmpty() && rescued > 0, "first sectors have copper and lead near the core (" + rescued + " rescued)" + missing);
+        check(Blocks.oreCopper.itemDrop.hardness <= UnitTypes.alpha.mineTier && Blocks.oreLead.itemDrop.hardness <= UnitTypes.alpha.mineTier, "the ship can mine them");
+
         // loading a map founds a core: forget these
         for(Sector s : sample) s.info.hasCore = false;
 

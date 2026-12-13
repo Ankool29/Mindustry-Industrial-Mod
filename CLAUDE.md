@@ -17,10 +17,10 @@ Répondre en français, court.
 - `Kits.java` — kits de construction : atelier, 3 niveaux, coûts en kits hors secteur de départ une fois le kit recherché (`refresh()` à chaque chargement et changement de profil).
 - `RoutedPad.java` — J4.1 : rampe avec matériau et destination propres (clés `industrial-pad-*`). `ExportRoutes.java` — répartition des arrivées (`industrial-share-*`). `RoutesUI.java` — liste des rampes.
 - `LogisticsNetwork.java` — J4.2 : instantané des liaisons entre secteurs (calcul, placement, alertes ; clés `industrial-landing-*`). `LogisticsMap.java` — carte logistique (dessin, gestes, panneau).
-- `tests/servertest/` — 165 vérifications sur serveur sans affichage. `tests/uitest/` — pilote du client pour captures.
+- `tests/servertest/` — 167 vérifications sur serveur sans affichage. `tests/uitest/` — pilote du client pour captures.
 
 ## Commandes (préférer ces scripts à l'exploration)
-- `./build.sh test` — compile + 165 vérifications (~1 min). À lancer avant tout push.
+- `./build.sh test` — compile + 167 vérifications (~1 min). À lancer avant tout push.
 - `tools/api.sh <classe> [motif]` — signatures d'une classe du jeu, depuis le jar. **Premier réflexe pour l'API.**
 - `tools/src.sh [-g motif] <chemin>` — un fichier source officiel, mis en cache. Ne jamais cloner Mindustry (2 Go).
 - `tools/ui-shots.sh` — captures du vrai client (Xvfb). Seulement si l'interface change ; ne regarder que les captures utiles.
