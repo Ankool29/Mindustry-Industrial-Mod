@@ -30,7 +30,7 @@ public final class Intermediates{
 
     /** Industrial building costs, by native block. */
     public static final ObjectMap<Block, ItemStack[]> costs = new ObjectMap<>();
-    private static final ObjectMap<Block, LaunchLogistics.State> natives = new ObjectMap<>(), industrial = new ObjectMap<>();
+    static final ObjectMap<Block, LaunchLogistics.State> natives = new ObjectMap<>(), industrial = new ObjectMap<>();
 
     /** Call from loadContent, before the industrial tree is built. */
     public static void load(){

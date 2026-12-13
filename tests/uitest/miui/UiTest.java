@@ -150,7 +150,7 @@ public class UiTest extends Mod{
             });
             step(107, "ASSEMBLER_INFO", () -> {
                 ui.research.hide();
-                ui.content.show(Iridium.drill);
+                for(var c : Kits.kits) c.unlock(); Kits.workshop.unlock(); ui.content.show(Kits.workshop);
             });
             step(113, "MAP_PLANET", () -> {
                 ui.content.hide();

@@ -15,6 +15,7 @@ public class IndustrialMod extends Mod{
         planet = new IndustrialPlanet("serpulo-industrielle");
         Intermediates.load();
         Iridium.loadDrill();
+        Kits.load();
         IndustrialTechTree.load(planet);
     }
 
@@ -23,6 +24,7 @@ public class IndustrialMod extends Mod{
         SectorRegions.init(planet);
         LaunchLogistics.init();
         Intermediates.init();
+        Kits.init();
         ResearchProfiles.init(planet);
         TutorialHints.init(planet);
         ExportRoutes.init(planet);

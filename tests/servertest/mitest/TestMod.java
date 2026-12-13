@@ -126,6 +126,7 @@ public class TestMod extends Mod{
         intermediates(ind);
         padRoutes(ind);
         iridium(ind);
+        kits(ind);
     }
 
     // --- J6: regions by distance, old bases kept ---
@@ -204,6 +205,66 @@ public class TestMod extends Mod{
         Core.settings.remove(SectorRegions.keptKey);
         SectorRegions.keepOldRegions(ind);
         loadSector(ind.sectors.get(ind.startSector));
+    }
+
+    // --- construction kits ---
+    static boolean only(Block b, Item kit){
+        return b.requirements.length > 0 && b.requirements[0].item == kit && !Structs.contains(b.requirements, s -> Kits.replaced.contains(s.item));
+    }
+
+    void kits(Planet ind){
+        Item k1 = Kits.kits[0], k2 = Kits.kits[1], k3 = Kits.kits[2];
+        Sector start = ind.sectors.get(ind.startSector), other = start.near().first();
+        check(!k1.localizedName.contains("mindustry-industrial") && !Kits.workshop.localizedName.contains("mindustry-industrial") && Kits.workshop.isOnPlanet(ind), "kits and workshop named (" + k1.localizedName + ")");
+        check(k1.cost < Items.copper.cost * 2f && k2.cost > k1.cost * 2f && k3.cost > k2.cost * 2f, "a kit I is worth about a conveyor, each tier contains the one below (" + k1.cost + ", " + k2.cost + ", " + k3.cost + ")");
+
+        loadSector(other);
+        check(costs(Blocks.conveyor, Items.copper) && !costs(Blocks.conveyor, k1), "kits not researched: usual costs outside the start sector");
+        k1.unlock();
+        check(only(Blocks.conveyor, k1) && Blocks.conveyor.requirements[0].amount == 1 && only(Blocks.graphitePress, k1), "kit I researched: simple buildings cost kit I (" + Blocks.graphitePress.requirements[0].amount + " for the graphite press)");
+        check(costs(Blocks.pneumaticDrill, Intermediates.gear) && !costs(Blocks.laserDrill, k2), "intermediate buildings wait for kit II");
+        k2.unlock();
+        check(only(Blocks.laserDrill, k2) && only(Blocks.titaniumConveyor, k2) && costs(Blocks.titaniumConveyor, Items.titanium), "kit II: laser drill " + Blocks.laserDrill.requirements[0].amount + " kits, titanium conveyor keeps its titanium");
+        check(costs(Blocks.siliconSmelter, k1) || costs(Blocks.siliconSmelter, k2), "silicon smelter converted");
+        check(!costs(Iridium.drill, k3) && !costs(Blocks.blastDrill, k3), "advanced buildings wait for kit III");
+        k3.unlock();
+        check(only(Iridium.drill, k3) && only(Blocks.blastDrill, k3) && Iridium.drill.buildTime > 0f, "kit III: iridium drill " + Iridium.drill.requirements[0].amount + " kits");
+        check(!costs(Blocks.landingPad, k1) && !costs(Blocks.advancedLaunchPad, k1) && !costs(Kits.workshop, k1) && !costs(Blocks.coreFoundation, k1) && !costs(Blocks.coreFoundation, k2), "landing pad, launch pad, workshop and cores never cost kits");
+
+        // kits are made in the workshop, each from the one below
+        var core = state.rules.defaultTeam.core();
+        Tile t = world.tile(core.tile.x + 12, core.tile.y + 6);
+        for(int x = -2; x < 3; x++) for(int y = -2; y < 3; y++) world.tile(t.x + x, t.y + y).setBlock(Blocks.air);
+        t.setBlock(Kits.workshop, state.rules.defaultTeam, 0, Kits.workshop::newBuilding);
+        var w = (Assembler.AssemblerBuild)t.build;
+        w.setRecipe(Kits.workshop.recipes.first());
+        w.items.add(Items.copper, 10);
+        w.items.add(Items.lead, 5);
+        w.items.add(Items.graphite, 5);
+        float delta = Time.delta;
+        Time.delta = 1f;
+        for(int i = 0; i < 400; i++){
+            w.power.status = 1f;
+            w.update();
+        }
+        int made = w.items.get(k1);
+        w.items.clear();
+        w.setRecipe(Kits.workshop.recipes.get(1));
+        check(made >= 8 && !w.acceptItem(core, Items.copper) && w.acceptItem(core, k1), "workshop makes kit I, kit II takes kit I (" + made + ")");
+        Time.delta = delta;
+
+        loadSector(start);
+        check(costs(Blocks.conveyor, Items.copper) && costs(Blocks.pneumaticDrill, Intermediates.gear) && !costs(Blocks.laserDrill, k2), "start sector keeps its usual costs");
+        loadSector(other);
+        check(only(Blocks.conveyor, k1) && only(Blocks.laserDrill, k2), "back outside the start sector: kits again");
+        ResearchProfiles.activateClassic();
+        check(costs(Blocks.conveyor, Items.copper) && !costs(Blocks.laserDrill, k2) && !costs(Blocks.laserDrill, Intermediates.gear), "classic campaign keeps native costs");
+
+        for(Item k : Kits.kits){
+            Reflect.set(mindustry.ctype.UnlockableContent.class, k, "unlocked", false);
+            Reflect.<ObjectSet<String>>get(ResearchProfiles.class, "industrialUnlocks").remove(k.name);
+        }
+        loadSector(start);
     }
 
     // --- J6: the iridium drill ---
@@ -590,6 +651,7 @@ public class TestMod extends Mod{
         check(have.contains(Intermediates.hardAlloy) && have.contains(Intermediates.motor) && have.contains(Intermediates.advancedCircuit)
             && built.contains(Intermediates.recycler) && built.contains(Intermediates.purifier), "second tier reachable without deadlock");
         check(have.contains(Items.thorium) && have.contains(Iridium.item) && got.contains(Iridium.drill), "thorium then iridium reachable without deadlock");
+        check(have.contains(Kits.kits[0]) && have.contains(Kits.kits[1]) && have.contains(Kits.kits[2]), "the three kits reachable without deadlock");
         Seq<Block> stuck = Intermediates.costs.keys().toSeq().select(b -> IndustrialTechTree.byContent.containsKey(b) && !costs(b, Items.thorium) && !costs(b, Items.phaseFabric) && !costs(b, Items.plastanium) && !built.contains(b));
         check(stuck.isEmpty(), "mid-game buildings reachable, stuck: " + stuck);
         check(built.contains(Blocks.pneumaticDrill) && built.contains(Blocks.advancedLaunchPad), "pneumatic drill and launch pad still reachable");

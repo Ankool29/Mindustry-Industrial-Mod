@@ -99,6 +99,7 @@ public final class ResearchProfiles{
         LaunchLogistics.apply(true);
         Intermediates.apply(true);
         industrialActive = true;
+        Kits.refresh();
         Log.info("[industrial] industrial research profile loaded (@ unlocks)", industrialUnlocks.size);
     }
 
@@ -132,6 +133,7 @@ public final class ResearchProfiles{
         LaunchLogistics.apply(false);
         Intermediates.apply(false);
         industrialActive = false;
+        Kits.refresh();
         Log.info("[industrial] classic research profile restored");
     }
 
