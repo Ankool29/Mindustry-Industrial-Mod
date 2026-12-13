@@ -2,6 +2,7 @@ package industrial;
 
 import arc.*;
 import arc.math.*;
+import arc.math.geom.*;
 import arc.struct.*;
 import arc.util.*;
 import arc.util.noise.*;
@@ -22,6 +23,8 @@ public class SectorRegions{
 
     /** No copper, lead, sand or coal deposit from this distance; no thorium before it. */
     public static final int farDistance = 5;
+    /** Up to this distance, a tiny copper and lead vein near the core, minable by the ship, so a game never gets stuck. */
+    public static final int rescueDistance = 2;
     /** Iridium craters start here. */
     public static final int craterDistance = 9;
 
@@ -193,6 +196,50 @@ public class SectorRegions{
             if(allOres.contains(ore)){
                 Block next = region.remap(ore);
                 if(next != ore) tile.setOverlay(next);
+            }
+        }
+        if(distance(sector) <= rescueDistance) rescueOres(sector, tiles, region);
+    }
+
+    /** A few tiles of copper and lead next to the core, when there are none close to it. */
+    static void rescueOres(Sector sector, Tiles tiles, Region region){
+        Tile core = null;
+        for(Tile t : tiles){
+            if(t.block() instanceof mindustry.world.blocks.storage.CoreBlock && t.isCenter()){
+                core = t;
+                break;
+            }
+        }
+        if(core == null) return;
+        Seq<Tile> used = new Seq<>();
+        float angle = Mathf.randomSeed(sector.id, 0f, 360f);
+        for(Block ore : new Block[]{Blocks.oreCopper, Blocks.oreLead}){
+            //enough of it already close to the core
+            int near = 0;
+            for(int x = -20; x <= 20; x++) for(int y = -20; y <= 20; y++){
+                Tile t = tiles.get(core.x + x, core.y + y);
+                if(t != null && t.overlay() == ore && t.block() == Blocks.air) near++;
+            }
+            if(near >= 5) continue;
+            found:
+            for(int r = 6; r <= 16; r++){
+                for(int step = 0; step < 24; step++){
+                    float a = angle + step * 15f;
+                    Tile center = tiles.get(core.x + Math.round(Angles.trnsx(a, r)), core.y + Math.round(Angles.trnsy(a, r)));
+                    if(center == null || used.contains(u -> u.within(center, 5f * 8f))) continue;
+                    boolean free = true;
+                    for(int x = -1; x <= 1 && free; x++) for(int y = -1; y <= 1 && free; y++){
+                        Tile t = tiles.get(center.x + x, center.y + y);
+                        free = t != null && t.block() == Blocks.air && !t.floor().isLiquid && t.floor() != Blocks.space;
+                    }
+                    if(!free) continue;
+                    //a small plus: five tiles
+                    for(Point2 p : Geometry.d4) tiles.get(center.x + p.x, center.y + p.y).setOverlay(ore);
+                    center.setOverlay(ore);
+                    used.add(center);
+                    angle += 120f;
+                    break found;
+                }
             }
         }
     }
